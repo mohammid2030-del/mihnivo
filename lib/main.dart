@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/country.dart';
 import 'core/theme.dart';
+import 'domain/prayer.dart';
 import 'features/lock_screen.dart';
 import 'features/onboarding/welcome_screen.dart';
 import 'features/shell.dart';
 import 'state/providers.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // جدول مواقيت الصلاة الرسمي للإمارات (الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة)
+  try {
+    OfficialTimetable.ae = OfficialTimetable.parse(await rootBundle.loadString('assets/prayer/ae.json'));
+  } catch (_) {}
   runApp(const ProviderScope(child: MihnivoApp()));
 }
 

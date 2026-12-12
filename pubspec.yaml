@@ -42,6 +42,7 @@ flutter:
   assets:
     - assets/rights/
     - assets/events/
+    - assets/prayer/
   fonts:
     - family: IBMPlexSansArabic
       fonts:

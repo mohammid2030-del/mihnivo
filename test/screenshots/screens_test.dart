@@ -63,6 +63,7 @@ import 'package:mihnivo/services/notifications.dart';
 import 'package:mihnivo/state/providers.dart';
 import 'package:mihnivo/data/cities.dart';
 import 'package:mihnivo/core/country.dart';
+import 'package:mihnivo/domain/prayer.dart';
 
 // ---------- بيانات تجريبية ثابتة للتصوير ----------
 
@@ -386,6 +387,7 @@ final rightsPackAe = RightsPack.parse(File('assets/rights/ae.json').readAsString
 
 void main() {
   setUpAll(loadFonts);
+  OfficialTimetable.ae = OfficialTimetable.parse(File('assets/prayer/ae.json').readAsStringSync());
 
   final screens = <String, (Widget, double)>{
     '01_home': (const Shell(), 844),

@@ -67,8 +67,10 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
       return 'أثناء الدوام';
     }
 
-    final nextInShift = shift != null && !next.time.isBefore(shift.start) && !next.time.isAfter(shift.end);
-    final untilEnd = shift == null ? null : shift.end.difference(next.time);
+    final nextInShift = next != null && shift != null && !next.time.isBefore(shift.start) && !next.time.isAfter(shift.end);
+    final untilEnd = shift == null || next == null ? null : shift.end.difference(next.time);
+    final official = OfficialTimetable.ae;
+    final lastOfficial = city.country == 'AE' ? official?.lastDay(city) : null;
 
     return Scaffold(
       body: GlowBackground(
@@ -88,7 +90,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                       const Text('الصلاة والدوام', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                       Row(children: [
                         Flexible(
-                          child: Text('${city.name} · ${city.country == 'AE' ? 'حساب تقريبي' : 'تقويم أم القرى'} · يُحسب على جهازك',
+                          child: Text('${city.name} · ${prayerSourceLabel(city)}',
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: p.muted)),
                         ),
                         Icon(Icons.expand_more, size: 14, color: p.muted),
@@ -113,18 +115,23 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('الصلاة القادمة', style: TextStyle(fontSize: 12, color: p.greenSoft)),
-                      Text('${next.prayer.label} · ${timeLabel(next.time)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                      Text(
-                        nextInShift && untilEnd != null && untilEnd < const Duration(minutes: 30)
-                            ? 'قبل نهاية دوامك بـ ${untilEnd.inMinutes} دقيقة'
-                            : statusOf(next.time),
-                        style: TextStyle(fontSize: 12, color: p.sub),
-                      ),
+                      if (next == null)
+                        const Text('لا يتوفر جدول رسمي لهذا التاريخ بعد', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))
+                      else ...[
+                        Text('${next.prayer.label} · ${timeLabel(next.time)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                        Text(
+                          nextInShift && untilEnd != null && untilEnd < const Duration(minutes: 30)
+                              ? 'قبل نهاية دوامك بـ ${untilEnd.inMinutes} دقيقة'
+                              : statusOf(next.time),
+                          style: TextStyle(fontSize: 12, color: p.sub),
+                        ),
+                      ],
                     ]),
                   ),
-                  Text(hms(next.time.difference(now)),
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.greenSoft)),
+                  if (next != null)
+                    Text(hms(next.time.difference(now)),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.greenSoft)),
                 ]),
               ),
               const SizedBox(height: 12),
@@ -200,6 +207,12 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                 radius: 22,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Column(children: [
+                  if (!dayPrayers.available)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Text('لم تنشر الهيئة جدول هذا التاريخ بعد. لا نعرض أوقاتًا محسوبة بدلًا من الجدول الرسمي.',
+                          style: TextStyle(fontSize: 13, color: p.muted, height: 1.6)),
+                    ),
                   for (var i = 0; i < dayPrayers.prayers.length; i++)
                     Builder(builder: (_) {
                       final pt = dayPrayers.prayers[i];
@@ -225,6 +238,14 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                     }),
                 ]),
               ),
+              if (city.country == 'AE' && official != null && official.covers(city)) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'المواقيت كما نشرتها ${official.source} لمنطقة ${official.cities[city.name]!.area}، دون أي حساب. '
+                  'الجدول متوفر حتى ${dayMonth(lastOfficial!)} ${lastOfficial.year}، ويُحدَّث مع التطبيق.',
+                  style: TextStyle(fontSize: 11, color: p.muted, height: 1.6),
+                ),
+              ],
               const SizedBox(height: 12),
               GlassCard(
                 radius: 20,

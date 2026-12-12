@@ -173,13 +173,44 @@ void main() {
     });
   });
 
-  group('مواقيت الصلاة في الإمارات', () {
-    test('دبي قريبة من التقويم المحلي (فرق دقيقتين على الأكثر)', () {
-      final d = prayersFor(DateTime(2026, 7, 1), cities.firstWhere((c) => c.name == 'دبي'));
-      int m(DateTime t) => t.hour * 60 + t.minute;
-      expect((m(d.prayers[0].time) - (4 * 60 + 2)).abs(), lessThanOrEqualTo(2)); // الفجر 4:02
-      expect((m(d.prayers[3].time) - (19 * 60 + 16)).abs(), lessThanOrEqualTo(2)); // المغرب 7:16
-      expect((m(d.prayers[4].time) - (20 * 60 + 43)).abs(), lessThanOrEqualTo(2)); // العشاء 8:43
+  group('مواقيت الصلاة في الإمارات (الجدول الرسمي)', () {
+    final dubai = cities.firstWhere((c) => c.name == 'دبي');
+    final abuDhabi = cities.firstWhere((c) => c.name == 'أبوظبي');
+
+    test('بدون جدول لا يُعرض أي وقت محسوب', () {
+      OfficialTimetable.ae = null;
+      expect(prayersFor(DateTime(2026, 12, 11), dubai).available, isFalse);
+      expect(nextPrayer(DateTime(2026, 12, 11, 9), dubai), isNull);
+      // السعودية تبقى محسوبة
+      expect(prayersFor(DateTime(2026, 12, 11), cities.first).available, isTrue);
+    });
+
+    test('أبوظبي تطابق ما نشرته الهيئة بالدقيقة', () {
+      OfficialTimetable.ae = OfficialTimetable.parse(File('assets/prayer/ae.json').readAsStringSync());
+      String hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+      final d = prayersFor(DateTime(2026, 12, 11), abuDhabi);
+      expect(d.official, isTrue);
+      expect([for (final p in d.prayers) hm(p.time)], ['05:34', '12:18', '15:16', '17:38', '18:57']);
+      expect(hm(d.sunrise), '06:52');
+      final o = prayersFor(DateTime(2026, 10, 25), abuDhabi);
+      expect([for (final p in o.prayers) hm(p.time)], ['05:08', '12:09', '15:23', '17:50', '19:04']);
+    });
+
+    test('كل مدن الإمارات في الجدول، وخارج الجدول لا أوقات', () {
+      final tt = OfficialTimetable.parse(File('assets/prayer/ae.json').readAsStringSync());
+      OfficialTimetable.ae = tt;
+      for (final c in cities.where((c) => c.country == 'AE')) {
+        expect(tt.covers(c), isTrue, reason: c.name);
+        final last = tt.lastDay(c)!;
+        expect(prayersFor(last, c).available, isTrue);
+        expect(prayersFor(last.add(const Duration(days: 1)), c).available, isFalse);
+        final t = prayersFor(DateTime(2027, 3, 1), c);
+        for (var i = 1; i < t.prayers.length; i++) {
+          expect(t.prayers[i - 1].time.isBefore(t.prayers[i].time), isTrue, reason: c.name);
+        }
+      }
+      expect(nextPrayer(DateTime(2026, 12, 11, 13), abuDhabi)!.prayer, Prayer.asr);
+      expect(prayerSourceLabel(dubai), contains('الهيئة'));
     });
   });
 }

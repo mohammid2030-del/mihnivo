@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import '../data/cities.dart';
@@ -25,7 +26,63 @@ class PrayerTime {
 class DayPrayers {
   final DateTime sunrise;
   final List<PrayerTime> prayers;
-  const DayPrayers(this.sunrise, this.prayers);
+  final bool official; // من جدول رسمي منشور (لا حساب)
+  const DayPrayers(this.sunrise, this.prayers, {this.official = false});
+  bool get available => prayers.isNotEmpty;
+}
+
+/// جدول مواقيت رسمي منشور (الإمارات: الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة).
+/// يُعرض كما هو دون أي حساب، ولا يُعرض أي وقت لتاريخ خارج الجدول.
+class OfficialTimetable {
+  final String source;
+  final String url;
+  final DateTime fetchedAt;
+  final Map<String, ({DateTime start, int days, String t, String area})> cities;
+  const OfficialTimetable(this.source, this.url, this.fetchedAt, this.cities);
+
+  /// الجدول المحمّل للإمارات (يُحمّل عند تشغيل التطبيق).
+  static OfficialTimetable? ae;
+
+  factory OfficialTimetable.parse(String raw) {
+    final j = jsonDecode(raw) as Map<String, dynamic>;
+    final out = <String, ({DateTime start, int days, String t, String area})>{};
+    for (final e in (j['cities'] as Map<String, dynamic>).entries) {
+      final v = e.value as Map<String, dynamic>;
+      final days = (v['days'] as num).toInt();
+      final t = v['t'] as String;
+      if (t.length != days * 24 || !RegExp(r'^\d+$').hasMatch(t)) throw const FormatException('جدول غير صالح');
+      final d = DateTime.parse(v['start'] as String);
+      out[e.key] = (start: DateTime(d.year, d.month, d.day), days: days, t: t, area: v['area'] as String? ?? e.key);
+    }
+    return OfficialTimetable(j['source'] as String, j['url'] as String, DateTime.parse(j['fetchedAt'] as String), out);
+  }
+
+  bool covers(City c) => cities.containsKey(c.name);
+
+  DateTime? lastDay(City c) {
+    final x = cities[c.name];
+    return x == null ? null : x.start.add(Duration(days: x.days - 1));
+  }
+
+  DayPrayers? dayFor(DateTime day, City c) {
+    final x = cities[c.name];
+    if (x == null) return null;
+    final base = DateTime(day.year, day.month, day.day);
+    final i = DateTime.utc(base.year, base.month, base.day).difference(DateTime.utc(x.start.year, x.start.month, x.start.day)).inDays;
+    if (i < 0 || i >= x.days) return null;
+    DateTime at(int k) {
+      final s = x.t.substring(i * 24 + k * 4, i * 24 + k * 4 + 4);
+      return base.add(Duration(hours: int.parse(s.substring(0, 2)), minutes: int.parse(s.substring(2))));
+    }
+
+    return DayPrayers(at(1), [
+      PrayerTime(Prayer.fajr, at(0)),
+      PrayerTime(Prayer.dhuhr, at(2)),
+      PrayerTime(Prayer.asr, at(3)),
+      PrayerTime(Prayer.maghrib, at(4)),
+      PrayerTime(Prayer.isha, at(5)),
+    ], official: true);
+  }
 }
 
 double _d2r(double d) => d * math.pi / 180;
@@ -62,6 +119,10 @@ double _julian(int y, int m, int d) {
 }
 
 DayPrayers prayersFor(DateTime day, City city) {
+  // الإمارات: الجدول الرسمي فقط. خارج الجدول لا نعرض أوقاتًا محسوبة.
+  if (city.country == 'AE') {
+    return OfficialTimetable.ae?.dayFor(day, city) ?? DayPrayers(DateTime(day.year, day.month, day.day), const [], official: true);
+  }
   final jd = _julian(day.year, day.month, day.day) - city.lng / (15 * 24);
   final lat = city.lat;
 
@@ -80,14 +141,10 @@ DayPrayers prayersFor(DateTime day, City city) {
     return angleTime(angle, t, beforeNoon: false);
   }
 
-  // الإمارات: الفجر والعشاء بزاوية 18.2° والمغرب بعد الغروب بـ 3 دقائق (تقريب لتقويم الهيئة، قد يختلف دقائق).
-  // غيرها: أم القرى (الفجر 18.5° والعشاء بعد المغرب بـ 90 دقيقة).
-  final uae = city.country == 'AE';
-  var fajr = 5.0, sunrise = 6.0, dhuhr = 12.0, asr = 13.0, maghrib = 18.0, isha = 19.5;
+  var fajr = 5.0, sunrise = 6.0, dhuhr = 12.0, asr = 13.0, maghrib = 18.0;
   for (var it = 0; it < 2; it++) {
-    final f = fajr / 24, s = sunrise / 24, d = dhuhr / 24, a = asr / 24, m = maghrib / 24, i = isha / 24;
-    fajr = angleTime(uae ? 18.2 : 18.5, f, beforeNoon: true);
-    if (uae) isha = angleTime(18.2, i, beforeNoon: false);
+    final f = fajr / 24, s = sunrise / 24, d = dhuhr / 24, a = asr / 24, m = maghrib / 24;
+    fajr = angleTime(18.5, f, beforeNoon: true);
     sunrise = angleTime(0.833, s, beforeNoon: true);
     dhuhr = midDay(d);
     asr = asrTime(1, a);
@@ -98,23 +155,33 @@ DayPrayers prayersFor(DateTime day, City city) {
   final base = DateTime(day.year, day.month, day.day);
   DateTime at(double h) => base.add(Duration(minutes: ((h + shift) * 60).round()));
 
-  final mg = uae ? at(maghrib).add(const Duration(minutes: 3)) : at(maghrib);
+  final mg = at(maghrib);
   return DayPrayers(at(sunrise), [
     PrayerTime(Prayer.fajr, at(fajr)),
     PrayerTime(Prayer.dhuhr, at(dhuhr)),
     PrayerTime(Prayer.asr, at(asr)),
     PrayerTime(Prayer.maghrib, mg),
-    PrayerTime(Prayer.isha, uae ? at(isha) : mg.add(const Duration(minutes: 90))),
+    PrayerTime(Prayer.isha, mg.add(const Duration(minutes: 90))),
   ]);
 }
 
 /// الصلاة القادمة بعد الآن (اليوم أو غدًا).
-PrayerTime nextPrayer(DateTime now, City city) {
+/// تعيد null إذا لم يتوفر جدول رسمي لهذين اليومين.
+PrayerTime? nextPrayer(DateTime now, City city) {
   final today = DateTime(now.year, now.month, now.day);
   for (final p in prayersFor(today, city).prayers) {
     if (p.time.isAfter(now)) return p;
   }
-  return prayersFor(today.add(const Duration(days: 1)), city).prayers.first;
+  final t = prayersFor(today.add(const Duration(days: 1)), city).prayers;
+  return t.isEmpty ? null : t.first;
+}
+
+/// وصف مصدر المواقيت للمدينة.
+String prayerSourceLabel(City city) {
+  if (city.country != 'AE') return 'تقويم أم القرى · يُحسب على جهازك';
+  final tt = OfficialTimetable.ae;
+  if (tt == null || !tt.covers(city)) return 'لا يتوفر جدول رسمي';
+  return 'جدول الهيئة العامة للشؤون الإسلامية والأوقاف';
 }
 
 /// الصلوات التي تقع بين وقتين (للمناوبات).

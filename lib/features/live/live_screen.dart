@@ -353,8 +353,11 @@ class LiveScreen extends ConsumerWidget {
             Row(children: [
               Icon(Icons.mosque_outlined, color: p.greenSoft, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text('${np.prayer.label} · ${timeLabel(np.time)}', style: const TextStyle(fontWeight: FontWeight.w600))),
-              Text(hms(np.time.difference(now)), textDirection: TextDirection.ltr, style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w700)),
+              Expanded(
+                  child: Text(np == null ? 'لا يتوفر جدول رسمي للصلاة لهذا التاريخ' : '${np.prayer.label} · ${timeLabel(np.time)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
+              if (np != null)
+                Text(hms(np.time.difference(now)), textDirection: TextDirection.ltr, style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 6),
             Text(
