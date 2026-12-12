@@ -7,6 +7,8 @@ import '../../data/models.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../onboarding/setup_screen.dart';
+import '../paywall/paywall_screen.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   const ScheduleScreen({super.key});
@@ -15,194 +17,311 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 }
 
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
-  late DateTime _month;
+  int _view = 1; // 0 أسبوع، 1 شهر، 2 سنة
+  late DateTime _anchor; // أول يوم من الفترة المعروضة
   late DateTime _selected;
 
   @override
   void initState() {
     super.initState();
     final today = dateOnly(DateTime.now());
-    _month = DateTime(today.year, today.month);
+    _anchor = DateTime(today.year, today.month);
     _selected = today;
   }
 
-  void _shiftMonth(int delta) => setState(() => _month = DateTime(_month.year, _month.month + delta));
+  void _setView(int v) {
+    setState(() {
+      _view = v;
+      _anchor = switch (v) {
+        0 => weekStart(_selected),
+        1 => DateTime(_selected.year, _selected.month),
+        _ => DateTime(_selected.year),
+      };
+    });
+  }
+
+  void _move(int delta) => setState(() {
+        _anchor = switch (_view) {
+          0 => _anchor.add(Duration(days: 7 * delta)),
+          1 => DateTime(_anchor.year, _anchor.month + delta),
+          _ => DateTime(_anchor.year + delta),
+        };
+      });
+
+  String get _title => switch (_view) {
+        0 => '${dayMonth(_anchor)} – ${dayMonth(_anchor.add(const Duration(days: 6)))}',
+        1 => '${arabicMonths[_anchor.month - 1]} ${_anchor.year}',
+        _ => '${_anchor.year}',
+      };
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final pattern = ref.watch(profileProvider).valueOrNull?.pattern;
+    final leaves = ref.watch(leavesProvider).valueOrNull;
     if (pattern == null) return const SizedBox.shrink();
     final today = dateOnly(DateTime.now());
-    final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    final leading = DateTime(_month.year, _month.month, 1).weekday % 7; // الأحد = 0
     final sel = instanceOn(pattern, _selected);
     final selKind = kindOn(pattern, _selected);
-
-    // ملخص الشهر
-    var workDays = 0;
-    var total = Duration.zero;
-    for (var d = 1; d <= daysInMonth; d++) {
-      final s = instanceOn(pattern, DateTime(_month.year, _month.month, d));
-      if (s != null) {
-        workDays++;
-        total += s.length;
-      }
-    }
+    final onLeave = leaves?.isOnLeave(_selected) ?? false;
 
     final usedKinds = <ShiftKind>{
       ...(pattern.type == PatternType.fixed ? [ShiftKind.work] : pattern.cycle),
       ShiftKind.off,
     };
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: [
-          const Text('جدول الدوام', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 14),
-          GlassCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(children: [
-              Row(children: [
-                _NavBtn(icon: Icons.chevron_left, label: 'الشهر السابق', onTap: () => _shiftMonth(-1)),
-                Expanded(
-                  child: Text(
-                    '${arabicMonths[_month.month - 1]} ${_month.year}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                _NavBtn(icon: Icons.chevron_right, label: 'الشهر التالي', onTap: () => _shiftMonth(1)),
-              ]),
-              const SizedBox(height: 10),
-              Row(children: [
-                for (final d in shortDaysFromSunday)
-                  Expanded(child: Text(d, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.muted))),
-              ]),
-              const SizedBox(height: 8),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: leading + daysInMonth,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 7,
-                  mainAxisSpacing: 5,
-                  crossAxisSpacing: 5,
-                  mainAxisExtent: 46,
-                ),
-                itemBuilder: (_, i) {
-                  if (i < leading) return const SizedBox.shrink();
-                  final day = DateTime(_month.year, _month.month, i - leading + 1);
-                  final kind = kindOn(pattern, day);
-                  final isSel = day == _selected;
-                  final isToday = day == today;
-                  return Semantics(
-                    button: true,
-                    label: '${dayMonth(day)}، ${kind.label}',
-                    child: InkWell(
-                      onTap: () => setState(() => _selected = day),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isSel ? const Color(0x333D8BFF) : const Color(0x08FFFFFF),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            width: 1.5,
-                            color: isSel ? AppColors.blue : (isToday ? const Color(0x99C9CED6) : Colors.transparent),
-                          ),
-                        ),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Text('${day.day}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          Container(
-                            width: 18,
-                            height: 4,
-                            decoration: BoxDecoration(color: kind.color, borderRadius: BorderRadius.circular(2)),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  );
-                },
+    Widget dayCell(DateTime day, {double height = 46}) {
+      final kind = kindOn(pattern, day);
+      final isSel = day == _selected;
+      final isToday = day == today;
+      final leave = leaves?.isOnLeave(day) ?? false;
+      return Semantics(
+        button: true,
+        selected: isSel,
+        label: '${dayMonth(day)}، ${leave ? 'إجازة' : kind.label}',
+        child: InkWell(
+          onTap: () => setState(() => _selected = day),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: isSel ? AppColors.blue.withAlpha(51) : (p.dark ? const Color(0x08FFFFFF) : const Color(0x080E1A33)),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                width: 1.5,
+                color: isSel ? AppColors.blue : (isToday ? p.sub.withAlpha(153) : Colors.transparent),
+              ),
+            ),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text('${day.day}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Container(
+                width: 18,
+                height: 4,
+                decoration: BoxDecoration(color: leave ? AppColors.green : kind.color, borderRadius: BorderRadius.circular(2)),
               ),
             ]),
           ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 14, runSpacing: 6, children: [
-            for (final k in usedKinds)
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 10, height: 10, decoration: BoxDecoration(color: k.color, borderRadius: BorderRadius.circular(3))),
-                const SizedBox(width: 5),
-                Text(k.label, style: const TextStyle(fontSize: 12, color: AppColors.titanium)),
-              ]),
-          ]),
-          const SizedBox(height: 12),
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(width: 6, decoration: BoxDecoration(color: selKind.color, borderRadius: BorderRadius.circular(3))),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                      fullDate(_selected) + (_selected == today ? ' · اليوم' : ''),
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+        ),
+      );
+    }
+
+    Widget body;
+    if (_view == 0) {
+      body = Column(children: [
+        for (var i = 0; i < 7; i++)
+          Builder(builder: (_) {
+            final d = _anchor.add(Duration(days: i));
+            final s = instanceOn(pattern, d);
+            final leave = leaves?.isOnLeave(d) ?? false;
+            final isSel = d == _selected;
+            return InkWell(
+              onTap: () => setState(() => _selected = d),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: isSel ? AppColors.blue.withAlpha(30) : null,
+                  border: Border(bottom: BorderSide(color: p.divider)),
+                ),
+                child: Row(children: [
+                  Container(width: 6, height: 30, decoration: BoxDecoration(color: leave ? AppColors.green : kindOn(pattern, d).color, borderRadius: BorderRadius.circular(3))),
+                  const SizedBox(width: 10),
+                  SizedBox(width: 90, child: Text('${weekdayName(d)} ${d.day}', style: TextStyle(fontWeight: d == today ? FontWeight.w700 : FontWeight.w500))),
+                  Expanded(
+                    child: Text(
+                      leave ? 'إجازة' : (s == null ? 'راحة' : '${s.kind.label} · ${timeLabel(s.start)} – ${timeLabel(s.end)}'),
+                      style: TextStyle(fontSize: 13, color: p.sub),
                     ),
-                    Text(sel == null ? 'يوم راحة' : 'مناوبة ${sel.kind.label}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                    Text(
-                      sel == null
-                          ? 'استمتع بيومك'
-                          : '${timeLabel(sel.start)} – ${timeLabel(sel.end)}${sel.end.day != sel.start.day ? ' (اليوم التالي)' : ''}',
-                      style: const TextStyle(fontSize: 13, color: AppColors.titanium),
+                  ),
+                ]),
+              ),
+            );
+          }),
+      ]);
+    } else if (_view == 1) {
+      final daysInMonth = DateTime(_anchor.year, _anchor.month + 1, 0).day;
+      final leading = _anchor.weekday % 7;
+      body = Column(children: [
+        Row(children: [
+          for (final d in shortDaysFromSunday)
+            Expanded(child: Text(d, textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: p.muted))),
+        ]),
+        const SizedBox(height: 8),
+        GridView.builder(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: leading + daysInMonth,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 7, mainAxisSpacing: 5, crossAxisSpacing: 5, mainAxisExtent: 46),
+          itemBuilder: (_, i) => i < leading
+              ? const SizedBox.shrink()
+              : dayCell(DateTime(_anchor.year, _anchor.month, i - leading + 1)),
+        ),
+      ]);
+    } else {
+      body = GridView.count(
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 3,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 1.15,
+        children: [
+          for (var m = 1; m <= 12; m++)
+            Builder(builder: (_) {
+              final first = DateTime(_anchor.year, m);
+              final days = DateTime(_anchor.year, m + 1, 0).day;
+              var work = 0;
+              for (var d = 1; d <= days; d++) {
+                if (instanceOn(pattern, DateTime(_anchor.year, m, d)) != null) work++;
+              }
+              final isCur = first.year == today.year && first.month == today.month;
+              return InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => setState(() {
+                  _view = 1;
+                  _anchor = first;
+                }),
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    color: p.dark ? const Color(0x08FFFFFF) : const Color(0x080E1A33),
+                    border: Border.all(color: isCur ? AppColors.blue : Colors.transparent, width: 1.5),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text(arabicMonths[m - 1], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    Text('$work يوم عمل', style: TextStyle(fontSize: 11, color: p.muted)),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(value: work / days, minHeight: 4, backgroundColor: p.track, color: AppColors.blue),
                     ),
                   ]),
                 ),
-                if (sel != null)
-                  Center(child: Text('${hoursLabel(sel.length)} ساعات', style: const TextStyle(fontSize: 12, color: AppColors.titanium))),
+              );
+            }),
+        ],
+      );
+    }
+
+    return GlowBackground(
+      left: -120,
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+          children: [
+            Row(children: [
+              const Expanded(child: Text('جدول الدوام', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+              SquareButton(
+                icon: Icons.add,
+                label: 'تعديل نمط الدوام',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SetupScreen(editing: true))),
+              ),
+            ]),
+            const SizedBox(height: 12),
+            Segmented(labels: const ['أسبوع', 'شهر', 'سنة'], index: _view, onChanged: _setView),
+            const SizedBox(height: 12),
+            GlassCard(
+              padding: const EdgeInsets.all(14),
+              radius: 24,
+              child: Column(children: [
+                Row(children: [
+                  IconButton(
+                    tooltip: 'السابق',
+                    onPressed: () => _move(-1),
+                    style: IconButton.styleFrom(backgroundColor: p.card, minimumSize: const Size(40, 40)),
+                    icon: Icon(Icons.chevron_left, color: p.sub),
+                  ),
+                  Expanded(child: Text(_title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                  IconButton(
+                    tooltip: 'التالي',
+                    onPressed: () => _move(1),
+                    style: IconButton.styleFrom(backgroundColor: p.card, minimumSize: const Size(40, 40)),
+                    icon: Icon(Icons.chevron_right, color: p.sub),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                body,
               ]),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(child: _Stat(label: 'أيام العمل هذا الشهر', value: '$workDays')),
-            const SizedBox(width: 12),
-            Expanded(child: _Stat(label: 'الساعات المجدولة', value: hoursLabel(total))),
-          ]),
-        ],
+            const SizedBox(height: 12),
+            Wrap(spacing: 14, runSpacing: 6, children: [
+              for (final k in usedKinds) _legend(context, k.color, k.label),
+              _legend(context, AppColors.green, 'إجازة'),
+            ]),
+            const SizedBox(height: 12),
+            GlassCard(
+              radius: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: IntrinsicHeight(
+                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Container(width: 6, decoration: BoxDecoration(color: onLeave ? AppColors.green : selKind.color, borderRadius: BorderRadius.circular(3))),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(fullDate(_selected) + (_selected == today ? ' · اليوم' : ''), style: TextStyle(fontSize: 12, color: p.muted)),
+                      Text(onLeave ? 'إجازة' : (sel == null ? 'يوم راحة' : 'مناوبة ${sel.kind.label}'),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                      Text(
+                        onLeave || sel == null
+                            ? 'استمتع بيومك'
+                            : '${timeLabel(sel.start)} – ${timeLabel(sel.end)}${sel.end.day != sel.start.day ? ' (اليوم التالي)' : ''}',
+                        style: TextStyle(fontSize: 13, color: p.sub),
+                      ),
+                    ]),
+                  ),
+                  if (sel != null && !onLeave)
+                    Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(8)),
+                        child: Text('${hoursLabel(sel.length)} ساعات', style: TextStyle(fontSize: 12, color: p.sub)),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            GlassCard(
+              radius: 20,
+              color: AppColors.blue.withAlpha(26),
+              borderColor: AppColors.blue.withAlpha(110),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaywallScreen(feature: 'استيراد الجدول من صورة'))),
+              child: Row(children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(color: AppColors.blue.withAlpha(46), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(Icons.image_outlined, color: p.blueSoft, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('استيراد الجدول من صورة', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text('يُقرأ على جهازك فقط، بدون رفع', style: TextStyle(fontSize: 11, color: p.muted)),
+                  ]),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: p.sub, borderRadius: BorderRadius.circular(6)),
+                  child: Text('PRO', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: p.bg)),
+                ),
+              ]),
+            ),
+          ],
+        ),
       ),
     );
   }
-}
 
-class _NavBtn extends StatelessWidget {
-  const _NavBtn({required this.icon, required this.label, required this.onTap});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: label,
-        onPressed: onTap,
-        style: IconButton.styleFrom(backgroundColor: AppColors.card, minimumSize: const Size(44, 44)),
-        icon: Icon(icon, color: AppColors.titanium),
-      );
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => GlassCard(
-        padding: const EdgeInsets.all(14),
-        radius: 18,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-          const SizedBox(height: 4),
-          Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-        ]),
-      );
+  Widget _legend(BuildContext context, Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(fontSize: 12, color: context.pal.sub)),
+      ]);
 }

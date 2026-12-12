@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme.dart';
+import 'features/lock_screen.dart';
 import 'features/onboarding/welcome_screen.dart';
 import 'features/shell.dart';
 import 'state/providers.dart';
@@ -18,10 +19,13 @@ class MihnivoApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
+    final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
     return MaterialApp(
       title: 'مهنيفو',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(),
+      theme: buildTheme(Palette.lightPalette),
+      darkTheme: buildTheme(Palette.darkPalette),
+      themeMode: prefs.flutterThemeMode,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [
@@ -30,32 +34,17 @@ class MihnivoApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: profile.when(
-        data: (p) => p.pattern == null ? const WelcomeScreen() : const Shell(),
-        loading: () => const _Splash(),
-        error: (e, _) => _ErrorScreen(error: e),
+        data: (p) => p.pattern == null ? const WelcomeScreen() : const LockGate(child: Shell()),
+        loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
+        error: (e, _) => Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text('تعذّر فتح البيانات:\n$e', textAlign: TextAlign.center),
+            ),
+          ),
+        ),
       ),
     );
   }
-}
-
-class _Splash extends StatelessWidget {
-  const _Splash();
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: AppColors.blue)),
-      );
-}
-
-class _ErrorScreen extends StatelessWidget {
-  const _ErrorScreen({required this.error});
-  final Object error;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('تعذّر فتح البيانات:\n$error', textAlign: TextAlign.center),
-          ),
-        ),
-      );
 }

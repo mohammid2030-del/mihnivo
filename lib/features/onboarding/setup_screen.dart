@@ -57,119 +57,97 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   Future<void> _pickTime(bool start) async {
     final t = _fixed.times[ShiftKind.work]!;
     final cur = start ? t.start : t.end;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: cur ~/ 60, minute: cur % 60),
-    );
+    final picked = await showTimePicker(context: context, initialTime: TimeOfDay(hour: cur ~/ 60, minute: cur % 60));
     if (picked == null) return;
     final m = picked.hour * 60 + picked.minute;
-    setState(() {
-      _fixed = _fixed.copyWith(times: {
-        ShiftKind.work: start ? ShiftTimes(m, t.end) : ShiftTimes(t.start, m),
-      });
-    });
+    setState(() => _fixed = _fixed.copyWith(times: {ShiftKind.work: start ? ShiftTimes(m, t.end) : ShiftTimes(t.start, m)}));
   }
 
   Future<void> _pickAnchor() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _anchor,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035),
-    );
+    final picked = await showDatePicker(context: context, initialDate: _anchor, firstDate: DateTime(2020), lastDate: DateTime(2035));
     if (picked != null) setState(() => _anchor = dateOnly(picked));
   }
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await ref.read(profileProvider.notifier).save(_name.text.trim(), _pattern);
+    await ref.read(profileProvider.notifier).saveProfile(_name.text.trim(), _pattern);
     if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final t = _fixed.times[ShiftKind.work]!;
-    // ترتيب الأيام من الأحد: 7، 1، 2 ... 6
-    const days = [7, 1, 2, 3, 4, 5, 6];
+    const days = [7, 1, 2, 3, 4, 5, 6]; // من الأحد
     return Scaffold(
-      appBar: AppBar(title: Text(widget.editing ? 'تعديل نمط الدوام' : 'لنجهّز مهنيفو لك')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          const SectionLabel('اسمك'),
-          TextField(controller: _name, decoration: const InputDecoration(hintText: 'مثال: محمد')),
-          const SectionLabel('نوع دوامك'),
-          Segmented(
-            labels: const ['ثابت', 'مناوبات 8س', 'مناوبات 12س'],
-            index: _mode,
-            onChanged: (i) => setState(() => _mode = i),
-          ),
-          const SizedBox(height: 14),
-          if (_mode == 0) ...[
-            GlassCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('أيام العمل', style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          children: [
+            ScreenHeader(title: widget.editing ? 'نمط الدوام' : 'لنجهّز مهنيفو لك'),
+            const SectionLabel('اسمك'),
+            TextField(controller: _name, decoration: const InputDecoration(hintText: 'مثال: محمد')),
+            const SectionLabel('نوع دوامك'),
+            Segmented(labels: const ['ثابت', 'مناوبات 8س', 'مناوبات 12س'], index: _mode, onChanged: (i) => setState(() => _mode = i)),
+            const SizedBox(height: 14),
+            if (_mode == 0)
+              GlassCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('أيام العمل', style: TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     for (var i = 0; i < 7; i++)
                       _DayChip(
                         label: shortDaysFromSunday[i],
                         on: _fixed.workdays.contains(days[i]),
                         onTap: () => setState(() {
                           final s = {..._fixed.workdays};
-                          s.contains(days[i]) ? s.remove(days[i]) : s.add(days[i]);
+                          if (!s.remove(days[i])) s.add(days[i]);
                           _fixed = _fixed.copyWith(workdays: s);
                         }),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(children: [
-                  Expanded(child: _TimeBox(label: 'يبدأ', value: minutesToLabel(t.start), onTap: () => _pickTime(true))),
-                  const SizedBox(width: 10),
-                  Expanded(child: _TimeBox(label: 'ينتهي', value: minutesToLabel(t.end), onTap: () => _pickTime(false))),
+                  ]),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    Expanded(child: _TimeBox(label: 'يبدأ', value: minutesToLabel(t.start), onTap: () => _pickTime(true))),
+                    const SizedBox(width: 10),
+                    Expanded(child: _TimeBox(label: 'ينتهي', value: minutesToLabel(t.end), onTap: () => _pickTime(false))),
+                  ]),
                 ]),
-              ]),
-            ),
-          ] else ...[
-            GlassCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  _mode == 1 ? 'صباحي 2 · مسائي 2 · ليلي 2 · راحة 2' : 'نهاري 2 · ليلي 2 · راحة 4',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 10),
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final k in _pattern.cycle)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(color: k.color.withAlpha(45), borderRadius: BorderRadius.circular(8)),
-                      child: Text(k.label, style: const TextStyle(fontSize: 12)),
+              )
+            else
+              GlassCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_mode == 1 ? 'صباحي 2 · مسائي 2 · ليلي 2 · راحة 2' : 'نهاري 2 · ليلي 2 · راحة 4',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final k in _pattern.cycle)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(color: k.color.withAlpha(45), borderRadius: BorderRadius.circular(8)),
+                        child: Text(k.label, style: const TextStyle(fontSize: 12)),
+                      ),
+                  ]),
+                  const SizedBox(height: 12),
+                  for (final e in _pattern.times.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('${e.key.label}: ${minutesToLabel(e.value.start)} – ${minutesToLabel(e.value.end)}',
+                          style: TextStyle(fontSize: 13, color: p.muted)),
                     ),
+                  const SizedBox(height: 12),
+                  _TimeBox(label: 'أول يوم في الدورة (أول صباحي)', value: fullDate(_anchor), onTap: _pickAnchor),
                 ]),
-                const SizedBox(height: 12),
-                for (final e in _pattern.times.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      '${e.key.label}: ${minutesToLabel(e.value.start)} – ${minutesToLabel(e.value.end)}',
-                      style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                _TimeBox(label: 'أول يوم في الدورة (أول صباحي)', value: fullDate(_anchor), onTap: _pickAnchor),
-              ]),
+              ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _saving || (_mode == 0 && _fixed.workdays.isEmpty) ? null : _save,
+              child: Text(widget.editing ? 'حفظ' : 'ابدأ'),
             ),
           ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _saving || (_mode == 0 && _fixed.workdays.isEmpty) ? null : _save,
-            child: Text(widget.editing ? 'حفظ' : 'ابدأ'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -182,21 +160,24 @@ class _DayChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          width: 40,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: on ? AppColors.blue : AppColors.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: on ? AppColors.blue : AppColors.border),
-          ),
-          child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: on ? Colors.white : AppColors.titanium)),
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: 40,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? AppColors.blue : p.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? AppColors.blue : p.border),
         ),
-      );
+        child: Text(label, style: TextStyle(fontWeight: FontWeight.w600, color: on ? Colors.white : p.sub)),
+      ),
+    );
+  }
 }
 
 class _TimeBox extends StatelessWidget {
@@ -206,22 +187,21 @@ class _TimeBox extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-            const SizedBox(height: 2),
-            Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-          ]),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(fontSize: 12, color: p.muted)),
+          const SizedBox(height: 2),
+          Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
+  }
 }

@@ -8,7 +8,43 @@ import '../../data/models.dart';
 import '../../domain/payroll.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../planner/planner_screen.dart';
 import 'salary_setup_screen.dart';
+
+String monthKey(DateTime d) => '${d.year}-${two(d.month)}';
+
+/// صافي شهر معيّن: المستلم إن سُجّل، وإلا المتوقع من الحضور.
+double netForMonth(SalaryState s, WorkPattern p, List<AttendanceRecord> recs, DateTime month) {
+  final rec = s.received[monthKey(month)];
+  if (rec != null) return rec;
+  final ot = overtimeIn(p, recs, DateTime(month.year, month.month), DateTime(month.year, month.month + 1));
+  return payslip(s.config!, ot).net;
+}
+
+Future<void> askReceived(BuildContext context, WidgetRef ref, DateTime month) async {
+  final key = monthKey(month);
+  final cur = ref.read(salaryProvider).valueOrNull?.received[key];
+  final c = TextEditingController(text: cur == null ? '' : cur.toStringAsFixed(2));
+  final v = await showDialog<double>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('المستلم فعليًا · ${arabicMonths[month.month - 1]}'),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+        decoration: const InputDecoration(suffixText: 'ر.س', hintText: 'المبلغ في مسير الراتب'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+        TextButton(onPressed: () => Navigator.pop(ctx, double.tryParse(c.text)), child: const Text('حفظ')),
+      ],
+    ),
+  );
+  c.dispose();
+  if (v != null) await ref.read(salaryProvider.notifier).setReceived(key, v);
+}
 
 class SalaryScreen extends ConsumerStatefulWidget {
   const SalaryScreen({super.key});
@@ -18,34 +54,11 @@ class SalaryScreen extends ConsumerStatefulWidget {
 
 class _SalaryScreenState extends ConsumerState<SalaryScreen> {
   bool _hidden = false;
-
   String _m(double v) => _hidden ? '••••' : money(v);
-
-  Future<void> _enterReceived(String key, double? current) async {
-    final c = TextEditingController(text: current == null ? '' : current.toStringAsFixed(2));
-    final v = await showDialog<double>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('المبلغ المستلم فعليًا'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-          decoration: const InputDecoration(suffixText: 'ر.س'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          TextButton(onPressed: () => Navigator.pop(ctx, double.tryParse(c.text)), child: const Text('حفظ')),
-        ],
-      ),
-    );
-    c.dispose();
-    if (v != null) await ref.read(salaryProvider.notifier).setReceived(key, v);
-  }
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final now = watchNow(ref);
     final salary = ref.watch(salaryProvider).valueOrNull;
     final config = salary?.config;
@@ -55,16 +68,16 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     if (config == null || pattern == null) {
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 110),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.account_balance_wallet_outlined, size: 56, color: AppColors.blueSoft),
+            Icon(Icons.account_balance_wallet_outlined, size: 56, color: p.blueSoft),
             const SizedBox(height: 16),
             const Text('احسب راتبك بدقة', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'أدخل راتبك وبدلاتك مرة وحدة، ومهنيفو يحسب العمل الإضافي والتأمينات والصافي كل شهر من حضورك الفعلي.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, height: 1.7, color: Color(0xFFB7C2D3)),
+              style: TextStyle(fontSize: 14, height: 1.7, color: p.sub),
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -78,126 +91,181 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
 
     final payday = nextPayday(now, config.payday);
     final daysLeft = daysBetween(now, payday);
-    final monthStart = DateTime(now.year, now.month);
-    final monthEnd = DateTime(now.year, now.month + 1);
-    final ot = overtimeIn(pattern, records, monthStart, monthEnd);
+    final ot = overtimeIn(pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
     final slip = payslip(config, ot);
-    final key = '${now.year}-${two(now.month)}';
-    final received = salary!.received[key];
-    final diff = received == null ? 0.0 : received - slip.net;
 
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: [
-          Row(children: [
-            const Expanded(child: Text('الراتب', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-            IconButton(
-              tooltip: _hidden ? 'إظهار المبالغ' : 'إخفاء المبالغ',
-              onPressed: () => setState(() => _hidden = !_hidden),
-              style: IconButton.styleFrom(backgroundColor: AppColors.card, minimumSize: const Size(44, 44)),
-              icon: Icon(_hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: 'تعديل بيانات الراتب',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalarySetupScreen())),
-              style: IconButton.styleFrom(backgroundColor: AppColors.card, minimumSize: const Size(44, 44)),
-              icon: const Icon(Icons.edit_outlined),
-            ),
-          ]),
-          const SizedBox(height: 14),
-          GlassCard(
-            padding: const EdgeInsets.all(20),
-            color: const Color(0x2B3D8BFF),
-            borderColor: const Color(0x4D8DB8FF),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('صافي الراتب المتوقع · ${arabicMonths[now.month - 1]}', style: const TextStyle(fontSize: 13, color: Color(0xFFC9D8F2))),
-              const SizedBox(height: 6),
-              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                Text(_m(slip.net), style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700)),
-                const SizedBox(width: 6),
-                const Text('ر.س', style: TextStyle(fontSize: 15, color: AppColors.titanium)),
-              ]),
-              const SizedBox(height: 6),
-              Text(
-                daysLeft == 0 ? 'ينزل اليوم' : 'ينزل ${dayMonth(payday)} · بعد $daysLeft يوم',
-                style: const TextStyle(fontSize: 12, color: Color(0xFFC9D8F2)),
+    // مقارنة بالشهر الماضي
+    final lastMonth = DateTime(now.year, now.month - 1);
+    final lastRec = salary!.received[monthKey(lastMonth)];
+    final lastExpected = payslip(config, overtimeIn(pattern, records, lastMonth, DateTime(now.year, now.month))).net;
+    final lastDiff = lastRec == null ? null : lastRec - lastExpected;
+
+    // آخر 6 أشهر
+    final months = [for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i)];
+    final values = [for (final m in months) netForMonth(salary, pattern, records, m)];
+    final maxV = values.fold<double>(1, (a, b) => b > a ? b : a);
+    final minV = values.fold<double>(maxV, (a, b) => b < a ? b : a);
+    final growth = values.first == 0 ? 0.0 : (values.last - values.first) / values.first * 100;
+
+    final (chipText, chipColor) = lastDiff == null
+        ? ('سجّل مسير ${arabicMonths[lastMonth.month - 1]}', p.sub)
+        : lastDiff.abs() < 1
+            ? ('مطابق لمسير ${arabicMonths[lastMonth.month - 1]}', AppColors.green)
+            : lastDiff > 0
+                ? ('أكثر بـ ${_m(lastDiff)} في ${arabicMonths[lastMonth.month - 1]}', AppColors.green)
+                : ('ناقص ${_m(-lastDiff)} في ${arabicMonths[lastMonth.month - 1]}', AppColors.amber);
+
+    return GlowBackground(
+      color: const Color(0xFFC9CED6),
+      top: 40,
+      left: -140,
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+          children: [
+            Row(children: [
+              const Expanded(child: Text('الراتب', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+              SquareButton(
+                icon: _hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                label: _hidden ? 'إظهار المبالغ' : 'إخفاء المبالغ',
+                onTap: () => setState(() => _hidden = !_hidden),
               ),
             ]),
-          ),
-          const SizedBox(height: 12),
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Column(children: [
-              _line('الراتب الأساسي', _m(config.basic)),
-              if (config.housing > 0) _line('بدل السكن', _m(config.housing)),
-              if (config.transport > 0) _line('بدل النقل', _m(config.transport)),
-              if (config.otherAllowances > 0) _line('بدلات أخرى', _m(config.otherAllowances)),
-              _line('عمل إضافي (${hoursLabel(ot)} ساعة)', '+${_m(slip.overtimePay)}', color: AppColors.greenSoft),
-              if (slip.gosi > 0) _line('التأمينات الاجتماعية', '−${_m(slip.gosi)}', color: AppColors.red),
-              if (slip.otherDeductions > 0) _line('خصومات أخرى', '−${_m(slip.otherDeductions)}', color: AppColors.red),
-              _line('الصافي', _m(slip.net), bold: true, last: true),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          GlassCard(
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('مقارنة بالمستلم فعليًا', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 4),
-                  Text(
-                    received == null
-                        ? 'لم تسجّل المبلغ المستلم لهذا الشهر'
-                        : diff.abs() < 1
-                            ? 'مطابق للمتوقع'
-                            : diff > 0
-                                ? 'استلمت أكثر بـ ${_m(diff)} ر.س'
-                                : 'ينقص ${_m(-diff)} ر.س عن المتوقع، راجع مسير الراتب',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: received == null
-                          ? AppColors.muted
-                          : (diff.abs() < 1 || diff > 0 ? AppColors.greenSoft : AppColors.amber),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [AppColors.blue.withAlpha(p.dark ? 56 : 40), p.card],
+                ),
+                border: Border.all(color: p.blueSoft.withAlpha(77)),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('صافي الراتب المتوقع · ${arabicMonths[now.month - 1]}', style: TextStyle(fontSize: 13, color: p.sub)),
+                const SizedBox(height: 6),
+                Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                  Text(_m(slip.net), style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+                  const SizedBox(width: 8),
+                  Text('ر.س', style: TextStyle(fontSize: 15, color: p.sub)),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(
+                    child: Text(daysLeft == 0 ? 'ينزل اليوم' : 'ينزل ${dayMonth(payday)} · بعد $daysLeft يوم',
+                        style: TextStyle(fontSize: 12, color: p.sub)),
+                  ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => askReceived(context, ref, lastMonth),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: chipColor.withAlpha(30), borderRadius: BorderRadius.circular(8)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(lastDiff != null && lastDiff >= -1 ? Icons.check : Icons.edit_note, size: 13, color: chipColor),
+                        const SizedBox(width: 4),
+                        Text(chipText, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: chipColor)),
+                      ]),
                     ),
                   ),
                 ]),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            GlassCard(
+              radius: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(children: [
+                _line(context, 'الراتب الأساسي', _m(config.basic)),
+                if (config.housing > 0) _line(context, 'بدل السكن', _m(config.housing)),
+                if (config.transport > 0) _line(context, 'بدل النقل', _m(config.transport)),
+                if (config.otherAllowances > 0) _line(context, 'بدلات أخرى', _m(config.otherAllowances)),
+                _line(context, 'عمل إضافي (${hoursLabel(ot)} ساعة)', '+${_m(slip.overtimePay)}', color: p.greenSoft),
+                if (slip.gosi > 0) _line(context, 'التأمينات الاجتماعية', '−${_m(slip.gosi)}', color: p.red),
+                if (slip.otherDeductions > 0) _line(context, 'خصومات أخرى', '−${_m(slip.otherDeductions)}', color: p.red),
+                _line(context, 'الصافي', _m(slip.net), bold: true, last: true),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            GlassCard(
+              radius: 20,
+              child: Column(children: [
+                Row(children: [
+                  const Expanded(child: Text('آخر 6 أشهر', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                  Text('${growth >= 0 ? '+' : ''}${growth.toStringAsFixed(1)}% منذ ${arabicMonths[months.first.month - 1]}',
+                      style: TextStyle(fontSize: 12, color: growth >= 0 ? p.greenSoft : p.red)),
+                ]),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 96,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (var i = 0; i < 6; i++)
+                      Expanded(
+                        child: Tooltip(
+                          message: '${arabicMonths[months[i].month - 1]}: ${_m(values[i])}',
+                          child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                            Container(
+                              width: 30,
+                              height: maxV == minV ? 50 : 20 + (values[i] - minV) / (maxV - minV) * 50,
+                              decoration: BoxDecoration(
+                                color: i == 5 ? AppColors.blue : p.barIdle,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(arabicMonths[months[i].month - 1].substring(0, 3), style: TextStyle(fontSize: 11, color: p.muted)),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            CardList(children: [
+              ListRow(
+                icon: Icons.pie_chart_outline,
+                label: 'مخطط الراتب',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlannerScreen())),
               ),
-              TextButton(onPressed: () => _enterReceived(key, received), child: Text(received == null ? 'تسجيل' : 'تعديل')),
-            ]),
-          ),
-          const SizedBox(height: 12),
-          GlassCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('كيف حسبنا العمل الإضافي؟', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Text(
-                'أجر الساعة الفعلي ${_m(config.hourlyActual)} + 50% من أجر الساعة الأساسي ${_m(config.hourlyBasic)} '
-                '= ${_m(config.overtimeHourly)} ر.س للساعة (المادة 107 من نظام العمل). '
-                'الساعات من حضورك: ما بعد نهاية المناوبة والعمل في أيام الراحة.',
-                style: const TextStyle(fontSize: 12, height: 1.7, color: AppColors.muted),
+              ListRow(
+                icon: Icons.receipt_long_outlined,
+                label: 'تسجيل المستلم لهذا الشهر',
+                value: salary.received[monthKey(now)] == null ? null : _m(salary.received[monthKey(now)]!),
+                onTap: () => askReceived(context, ref, now),
+              ),
+              ListRow(
+                icon: Icons.edit_outlined,
+                label: 'تعديل الراتب والبدلات',
+                last: true,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalarySetupScreen())),
               ),
             ]),
-          ),
-          const SizedBox(height: 8),
-          const Text('الأرقام تقديرية للمساعدة وليست مستندًا رسميًا.', style: TextStyle(fontSize: 11, color: AppColors.muted)),
-        ],
+            const SizedBox(height: 10),
+            Text(
+              'العمل الإضافي حسب المادة 107: أجر الساعة الفعلي ${_m(config.hourlyActual)} + 50% من الأساسي ${_m(config.hourlyBasic)} = ${_m(config.overtimeHourly)} ر.س للساعة. الأرقام تقديرية.',
+              style: TextStyle(fontSize: 11, height: 1.6, color: p.muted),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _line(String label, String value, {Color? color, bool bold = false, bool last = false}) => Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: AppColors.divider))),
-        child: Row(children: [
-          Expanded(child: Text(label, style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w400))),
-          Text(
-            value,
+  Widget _line(BuildContext context, String label, String value, {Color? color, bool bold = false, bool last = false}) {
+    final p = context.pal;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 44),
+      decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.divider))),
+      child: Row(children: [
+        Expanded(child: Text(label, style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, color: bold ? p.text : p.sub))),
+        Text(value,
             textDirection: TextDirection.ltr,
-            style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: color ?? AppColors.text),
-          ),
-        ]),
-      );
+            style: TextStyle(fontSize: 14, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: color ?? p.text)),
+      ]),
+    );
+  }
 }

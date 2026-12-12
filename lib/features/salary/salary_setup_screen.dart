@@ -64,84 +64,63 @@ class _SalarySetupScreenState extends ConsumerState<SalarySetupScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Widget _field(String label, TextEditingController c, {String? hint}) => Padding(
+  Widget _field(String label, TextEditingController c) => Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: label, hintText: hint, suffixText: 'ر.س'),
+          decoration: InputDecoration(labelText: label, suffixText: 'ر.س'),
         ),
       );
 
+  Widget _stepper(String label, String value, VoidCallback? dec, VoidCallback? inc) => Row(children: [
+        Expanded(child: Text(label)),
+        IconButton(tooltip: 'إنقاص', onPressed: dec, icon: const Icon(Icons.remove_circle_outline)),
+        SizedBox(width: 34, child: Text(value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+        IconButton(tooltip: 'زيادة', onPressed: inc, icon: const Icon(Icons.add_circle_outline)),
+      ]);
+
   @override
   Widget build(BuildContext context) {
-    final basicOk = _v(_basic) > 0;
+    final p = context.pal;
     return Scaffold(
-      appBar: AppBar(title: const Text('بيانات الراتب')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-        children: [
-          const SectionLabel('الراتب والبدلات (شهريًا)'),
-          _field('الراتب الأساسي', _basic),
-          _field('بدل السكن', _housing),
-          _field('بدل النقل', _transport),
-          _field('بدلات أخرى', _other),
-          const SectionLabel('التأمينات الاجتماعية'),
-          Segmented(labels: SalaryConfig.gosiLabels, index: _gosi, onChanged: (i) => setState(() => _gosi = i)),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text(
-              'النظام الجديد لمن بدأ الاشتراك بعد 3 يوليو 2024. تأكد من نظامك في تطبيق تأميناتي.',
-              style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.5),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          children: [
+            const ScreenHeader(title: 'الراتب والبدلات'),
+            const SectionLabel('شهريًا'),
+            _field('الراتب الأساسي', _basic),
+            _field('بدل السكن', _housing),
+            _field('بدل النقل', _transport),
+            _field('بدلات أخرى', _other),
+            const SectionLabel('التأمينات الاجتماعية'),
+            Segmented(labels: SalaryConfig.gosiLabels, index: _gosi, onChanged: (i) => setState(() => _gosi = i)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text('النظام الجديد لمن بدأ الاشتراك بعد 3 يوليو 2024. تأكد من نظامك في تطبيق تأميناتي.',
+                  style: TextStyle(fontSize: 11, color: p.muted, height: 1.5)),
             ),
-          ),
-          const SectionLabel('خصومات أخرى ثابتة'),
-          _field('خصومات (سلفة، قسط ...)', _deductions),
-          const SectionLabel('الصرف والدوام'),
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Column(children: [
-              Row(children: [
-                const Expanded(child: Text('يوم نزول الراتب')),
-                IconButton(
-                  tooltip: 'إنقاص',
-                  onPressed: _payday > 1 ? () => setState(() => _payday--) : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                ),
-                SizedBox(width: 32, child: Text('$_payday', textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-                IconButton(
-                  tooltip: 'زيادة',
-                  onPressed: _payday < 31 ? () => setState(() => _payday++) : null,
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
+            const SectionLabel('خصومات ثابتة'),
+            _field('خصومات (سلفة، قسط ...)', _deductions),
+            const SectionLabel('الصرف والدوام'),
+            GlassCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Column(children: [
+                _stepper('يوم نزول الراتب', '$_payday', _payday > 1 ? () => setState(() => _payday--) : null,
+                    _payday < 31 ? () => setState(() => _payday++) : null),
+                _stepper('ساعات الدوام اليومية', _hours.toStringAsFixed(0), _hours > 4 ? () => setState(() => _hours--) : null,
+                    _hours < 12 ? () => setState(() => _hours++) : null),
               ]),
-              Row(children: [
-                const Expanded(child: Text('ساعات الدوام اليومية')),
-                IconButton(
-                  tooltip: 'إنقاص',
-                  onPressed: _hours > 4 ? () => setState(() => _hours--) : null,
-                  icon: const Icon(Icons.remove_circle_outline),
-                ),
-                SizedBox(width: 32, child: Text(_hours.toStringAsFixed(0), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
-                IconButton(
-                  tooltip: 'زيادة',
-                  onPressed: _hours < 12 ? () => setState(() => _hours++) : null,
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-              ]),
-            ]),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(onPressed: basicOk ? _save : null, child: const Text('حفظ')),
-          const SizedBox(height: 10),
-          const Text(
-            'تُحفظ مشفّرة على جهازك فقط.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: AppColors.muted),
-          ),
-        ],
+            ),
+            const SizedBox(height: 24),
+            FilledButton(onPressed: _v(_basic) > 0 ? _save : null, child: const Text('حفظ')),
+            const SizedBox(height: 10),
+            Text('تُحفظ مشفّرة على جهازك فقط.', textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: p.muted)),
+          ],
+        ),
       ),
     );
   }

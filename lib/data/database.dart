@@ -92,6 +92,35 @@ class AppDatabase {
   Future<void> deleteRecord(int id) =>
       db.delete('attendance', where: 'id = ?', whereArgs: [id]);
 
+  /// كل البيانات كـ JSON (للنسخ الاحتياطي والتصدير).
+  Future<String> exportAll() async {
+    final settings = await db.query('settings');
+    final att = await db.query('attendance');
+    return jsonEncode({
+      'v': 1,
+      'settings': {for (final r in settings) r['key'] as String: r['value']},
+      'attendance': att.map((r) => [r['check_in'], r['check_out']]).toList(),
+    });
+  }
+
+  Future<void> importAll(String json) async {
+    final j = jsonDecode(json) as Map<String, dynamic>;
+    await db.transaction((txn) async {
+      await txn.delete('settings');
+      await txn.delete('attendance');
+      for (final e in (j['settings'] as Map<String, dynamic>).entries) {
+        await txn.insert('settings', {'key': e.key, 'value': e.value as String});
+      }
+      for (final a in j['attendance'] as List) {
+        final row = a as List;
+        await txn.insert('attendance', {'check_in': row[0] as int, 'check_out': row[1] as int?});
+      }
+    });
+  }
+
+  Future<List<AttendanceRecord>> allAttendance() async =>
+      (await db.query('attendance', orderBy: 'check_in ASC')).map(AttendanceRecord.fromRow).toList();
+
   Future<void> wipe() async {
     await db.delete('settings');
     await db.delete('attendance');

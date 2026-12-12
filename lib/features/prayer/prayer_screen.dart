@@ -3,24 +3,54 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/cities.dart';
 import '../../data/models.dart';
 import '../../domain/prayer.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 
-class PrayerScreen extends ConsumerWidget {
+class PrayerScreen extends ConsumerStatefulWidget {
   const PrayerScreen({super.key});
+  @override
+  ConsumerState<PrayerScreen> createState() => _PrayerScreenState();
+}
+
+class _PrayerScreenState extends ConsumerState<PrayerScreen> {
+  int _day = 0; // 0 اليوم، 1 الغد
+
+  Future<void> _pickCity(Prefs prefs) async {
+    final i = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: ListView.builder(
+          itemCount: cities.length,
+          itemBuilder: (_, i) => ListTile(
+            title: Text(cities[i].name),
+            trailing: i == prefs.cityIndex ? const Icon(Icons.check, color: AppColors.blue) : null,
+            onTap: () => Navigator.pop(c, i),
+          ),
+        ),
+      ),
+    );
+    if (i != null) await ref.read(prefsProvider.notifier).save(prefs.copyWith(cityIndex: i));
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final p = context.pal;
     final now = watchNow(ref);
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
     final pattern = ref.watch(profileProvider).valueOrNull?.pattern;
     final city = prefs.city;
-    final today = prayersFor(dateOnly(now), city);
     final next = nextPrayer(now, city);
-    final shift = pattern == null ? null : (currentShift(pattern, now) ?? instanceOn(pattern, now));
+    final day = dateOnly(now).add(Duration(days: _day));
+    final dayPrayers = prayersFor(day, city);
+    final shift = pattern == null
+        ? null
+        : (_day == 0 ? (currentShift(pattern, now) ?? instanceOn(pattern, day)) : instanceOn(pattern, day));
+    final inside = shift == null ? const <PrayerTime>[] : prayersBetween(shift.start, shift.end, city);
 
     String statusOf(DateTime t) {
       if (shift == null) return 'لا دوام';
@@ -29,90 +59,183 @@ class PrayerScreen extends ConsumerWidget {
       return 'أثناء الدوام';
     }
 
+    final nextInShift = shift != null && !next.time.isBefore(shift.start) && !next.time.isAfter(shift.end);
+    final untilEnd = shift == null ? null : shift.end.difference(next.time);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('الصلاة والدوام')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        children: [
-          Text('${city.name} · تقويم أم القرى · يُحسب على جهازك', style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-          const SizedBox(height: 12),
-          GlassCard(
-            color: const Color(0x1A34D399),
-            borderColor: const Color(0x4734D399),
-            child: Row(children: [
-              const Icon(Icons.mosque_outlined, color: AppColors.greenSoft, size: 30),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('الصلاة القادمة', style: TextStyle(fontSize: 12, color: Color(0xFFA7F3D0))),
-                  Text('${next.prayer.label} · ${timeLabel(next.time)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  Text(statusOf(next.time), style: const TextStyle(fontSize: 12, color: Color(0xFFC9D3E2))),
+      body: GlowBackground(
+        color: AppColors.green,
+        left: 20,
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            children: [
+              Row(children: [
+                SquareButton(icon: Icons.arrow_back, label: 'رجوع', onTap: () => Navigator.of(context).maybePop()),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: InkWell(
+                    onTap: () => _pickCity(prefs),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('الصلاة والدوام', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                      Row(children: [
+                        Text('${city.name} · تقويم أم القرى · يُحسب على جهازك', style: TextStyle(fontSize: 11, color: p.muted)),
+                        Icon(Icons.expand_more, size: 14, color: p.muted),
+                      ]),
+                    ]),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 14),
+              GlassCard(
+                radius: 22,
+                color: AppColors.green.withAlpha(26),
+                borderColor: AppColors.green.withAlpha(72),
+                child: Row(children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(color: AppColors.green.withAlpha(41), borderRadius: BorderRadius.circular(16)),
+                    child: Icon(Icons.mosque_outlined, color: p.greenSoft, size: 26),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('الصلاة القادمة', style: TextStyle(fontSize: 12, color: p.greenSoft)),
+                      Text('${next.prayer.label} · ${timeLabel(next.time)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                      Text(
+                        nextInShift && untilEnd != null && untilEnd < const Duration(minutes: 30)
+                            ? 'قبل نهاية دوامك بـ ${untilEnd.inMinutes} دقيقة'
+                            : statusOf(next.time),
+                        style: TextStyle(fontSize: 12, color: p.sub),
+                      ),
+                    ]),
+                  ),
+                  Text(hms(next.time.difference(now)),
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: p.greenSoft)),
                 ]),
               ),
-              Text(
-                hms(next.time.difference(now)),
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.greenSoft),
+              const SizedBox(height: 12),
+              Segmented(labels: const ['مناوبة اليوم', 'مناوبة الغد'], index: _day, onChanged: (i) => setState(() => _day = i)),
+              const SizedBox(height: 12),
+              GlassCard(
+                radius: 22,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        shift == null ? 'يوم راحة' : 'مناوبة ${shift.kind.label} · ${timeLabel(shift.start)} – ${timeLabel(shift.end)}',
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(
+                      inside.isEmpty ? 'لا صلاة داخل الدوام' : inside.length == 1 ? 'صلاة واحدة داخل دوامك' : inside.length == 2 ? 'صلاتان داخل دوامك' : '${inside.length} صلوات داخل دوامك',
+                      style: TextStyle(fontSize: 12, color: p.greenSoft),
+                    ),
+                  ]),
+                  if (shift != null) ...[
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 64,
+                      child: LayoutBuilder(builder: (_, c) {
+                        final w = c.maxWidth;
+                        final total = shift.length.inSeconds;
+                        return Stack(clipBehavior: Clip.none, children: [
+                          Positioned(
+                            top: 14,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              height: 10,
+                              decoration: BoxDecoration(color: shift.kind.color.withAlpha(140), borderRadius: BorderRadius.circular(5)),
+                            ),
+                          ),
+                          for (final pt in inside)
+                            PositionedDirectional(
+                              top: 6,
+                              start: (pt.time.difference(shift.start).inSeconds / total * w).clamp(35.0, w - 35) - 35,
+                              child: SizedBox(
+                                width: 70,
+                                child: Column(children: [
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: p.bg,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: AppColors.green, width: 3),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text('${pt.prayer.label} ${timeLabel(pt.time)}',
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: p.greenSoft)),
+                                ]),
+                              ),
+                            ),
+                        ]);
+                      }),
+                    ),
+                    Row(children: [
+                      Text(timeLabel(shift.start), style: TextStyle(fontSize: 11, color: p.muted)),
+                      const Spacer(),
+                      Text(timeLabel(shift.end), style: TextStyle(fontSize: 11, color: p.muted)),
+                    ]),
+                  ],
+                ]),
               ),
-            ]),
+              const SizedBox(height: 12),
+              GlassCard(
+                radius: 22,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Column(children: [
+                  for (var i = 0; i < dayPrayers.prayers.length; i++)
+                    Builder(builder: (_) {
+                      final pt = dayPrayers.prayers[i];
+                      final st = statusOf(pt.time);
+                      final during = st == 'أثناء الدوام';
+                      return Container(
+                        constraints: const BoxConstraints(minHeight: 46),
+                        decoration: BoxDecoration(border: i == 4 ? null : Border(bottom: BorderSide(color: p.divider))),
+                        child: Row(children: [
+                          Expanded(child: Text(pt.prayer.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: during ? AppColors.green.withAlpha(36) : p.card,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(st, style: TextStyle(fontSize: 11, color: during ? p.greenSoft : p.muted)),
+                          ),
+                          const SizedBox(width: 10),
+                          SizedBox(width: 60, child: Text(timeLabel(pt.time), textAlign: TextAlign.left, style: const TextStyle(fontSize: 14))),
+                        ]),
+                      );
+                    }),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              GlassCard(
+                radius: 20,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Text('تذكير قبل الصلاة أثناء الدوام', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      Text('قبلها بـ10 دقائق، بإشعار هادئ', style: TextStyle(fontSize: 11, color: p.muted)),
+                    ]),
+                  ),
+                  AppSwitch(
+                    label: 'تذكير قبل الصلاة',
+                    value: prefs.notifyPrayer,
+                    onChanged: (v) => ref.read(prefsProvider.notifier).save(prefs.copyWith(notifyPrayer: v)),
+                  ),
+                ]),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          if (shift != null)
-            GlassCard(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  'مناوبة ${shift.kind.label} · ${timeLabel(shift.start)} – ${timeLabel(shift.end)}',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Builder(builder: (_) {
-                  final inside = prayersBetween(shift.start, shift.end, city);
-                  return Text(
-                    inside.isEmpty
-                        ? 'لا توجد صلاة داخل هذه المناوبة'
-                        : 'داخل دوامك: ${inside.map((p) => '${p.prayer.label} ${timeLabel(p.time)}').join('، ')}',
-                    style: const TextStyle(fontSize: 13, color: AppColors.greenSoft, height: 1.6),
-                  );
-                }),
-              ]),
-            ),
-          const SizedBox(height: 12),
-          GlassCard(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Column(children: [
-              _row('الشروق', timeLabel(today.sunrise), null),
-              for (final p in today.prayers) _row(p.prayer.label, timeLabel(p.time), statusOf(p.time)),
-            ]),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'غيّر المدينة وتذكيرات الصلاة من الإعدادات.',
-            style: TextStyle(fontSize: 11, color: AppColors.muted),
-          ),
-        ],
+        ),
       ),
-    );
-  }
-
-  Widget _row(String name, String time, String? status) {
-    final inside = status == 'أثناء الدوام';
-    return Container(
-      constraints: const BoxConstraints(minHeight: 48),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.divider))),
-      child: Row(children: [
-        Expanded(child: Text(name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-        if (status != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: inside ? const Color(0x2434D399) : AppColors.card,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(status, style: TextStyle(fontSize: 11, color: inside ? AppColors.greenSoft : AppColors.muted)),
-          ),
-        const SizedBox(width: 10),
-        SizedBox(width: 64, child: Text(time, textAlign: TextAlign.left, style: const TextStyle(fontSize: 14))),
-      ]),
     );
   }
 }

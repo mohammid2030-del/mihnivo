@@ -36,30 +36,29 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.pal;
     final last = _page == _slides.length - 1;
     return Scaffold(
-      backgroundColor: AppColors.bgDeep,
+      backgroundColor: p.bgDeep,
       body: Stack(children: [
-        const Positioned(top: 40, left: 0, right: 0, child: Center(child: Glow(color: Color(0x553D8BFF), size: 440))),
+        const Positioned(top: 40, left: 0, right: 0, child: Center(child: Glow(color: AppColors.blue, size: 460))),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(28, 48, 28, 24),
             child: Column(children: [
               Container(
-                width: 104,
-                height: 104,
+                width: 112,
+                height: 112,
                 decoration: BoxDecoration(
-                  color: const Color(0x14FFFFFF),
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: const Color(0x2EFFFFFF)),
+                  color: p.dark ? const Color(0x14FFFFFF) : Colors.white,
+                  borderRadius: BorderRadius.circular(32),
+                  border: Border.all(color: p.border),
                 ),
-                child: const Center(
-                  child: Text('M', style: TextStyle(fontSize: 52, fontWeight: FontWeight.w700, color: AppColors.titanium)),
-                ),
+                child: CustomPaint(painter: _LogoPainter(p.sub)),
               ),
-              const SizedBox(height: 20),
-              const Text('مهنيفو', style: TextStyle(fontSize: 38, fontWeight: FontWeight.w700)),
-              const Text('MIHNIVO', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 13, letterSpacing: 3, color: Color(0xFF9FB6DA))),
+              const SizedBox(height: 22),
+              const Text('مهنيفو', style: TextStyle(fontSize: 40, fontWeight: FontWeight.w700)),
+              Text('MIHNIVO', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 14, letterSpacing: 2, color: p.blueSoft)),
               Expanded(
                 child: PageView.builder(
                   controller: _controller,
@@ -72,12 +71,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         width: 64,
                         height: 64,
                         decoration: BoxDecoration(color: AppColors.blue.withAlpha(40), borderRadius: BorderRadius.circular(20)),
-                        child: Icon(icon, color: AppColors.blueSoft, size: 30),
+                        child: Icon(icon, color: p.blueSoft, size: 30),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 10),
-                      Text(body, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, height: 1.7, color: Color(0xFFB7C2D3))),
+                      Text(body, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.7, color: p.sub)),
                     ]);
                   },
                 ),
@@ -90,18 +89,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     width: i == _page ? 24 : 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: i == _page ? AppColors.blue : const Color(0x40EEF2F8),
+                      color: i == _page ? AppColors.blue : p.text.withAlpha(64),
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
               ]),
               const SizedBox(height: 28),
-              FilledButton(onPressed: _next, child: Text(last ? 'ابدأ الآن' : 'التالي')),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
+                onPressed: _next,
+                child: Text(last ? 'ابدأ الآن' : 'التالي'),
+              ),
               const SizedBox(height: 14),
-              const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.lock_outline, size: 14, color: AppColors.muted),
-                SizedBox(width: 6),
-                Text('بدون حساب · بياناتك تبقى على جهازك', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.lock_outline, size: 14, color: p.muted),
+                const SizedBox(width: 6),
+                Text('بدون حساب · بياناتك تبقى على جهازك', style: TextStyle(fontSize: 12, color: p.muted)),
               ]),
             ]),
           ),
@@ -109,4 +112,33 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ]),
     );
   }
+}
+
+/// شعار مهنيفو: حرف M بخط متصل ونقطة زرقاء.
+class _LogoPainter extends CustomPainter {
+  _LogoPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width / 112;
+    canvas.translate(24 * s, 24 * s);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6 * s
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final path = Path()
+      ..moveTo(12 * s, 48 * s)
+      ..lineTo(12 * s, 18 * s)
+      ..lineTo(32 * s, 36 * s)
+      ..lineTo(52 * s, 18 * s)
+      ..lineTo(52 * s, 48 * s);
+    canvas.drawPath(path, paint);
+    canvas.drawCircle(Offset(32 * s, 36 * s), 5 * s, Paint()..color = AppColors.blue);
+  }
+
+  @override
+  bool shouldRepaint(_LogoPainter old) => old.color != color;
 }

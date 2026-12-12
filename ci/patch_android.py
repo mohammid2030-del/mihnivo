@@ -5,7 +5,9 @@ m = pathlib.Path('android/app/src/main/AndroidManifest.xml')
 x = m.read_text(encoding='utf-8')
 perms = ('<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
          '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
-         '    <uses-permission android:name="android.permission.VIBRATE"/>\n    ')
+         '    <uses-permission android:name="android.permission.VIBRATE"/>\n'
+         '    <uses-permission android:name="android.permission.INTERNET"/>\n'
+         '    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n    ')
 x = x.replace('<application', perms + '<application', 1)
 x = x.replace('<application', '<application android:allowBackup="false" android:fullBackupContent="false"', 1)
 x = re.sub(r'android:label="[^"]*"', 'android:label="مهنيفو"', x, count=1)
@@ -22,6 +24,14 @@ receivers = '''
     </application>'''
 x = x.replace('</application>', receivers, 1)
 m.write_text(x, encoding='utf-8')
+
+# local_auth يحتاج FlutterFragmentActivity
+for act in pathlib.Path('android/app/src/main').rglob('MainActivity.*'):
+    a = act.read_text(encoding='utf-8')
+    a = a.replace('io.flutter.embedding.android.FlutterActivity', 'io.flutter.embedding.android.FlutterFragmentActivity')
+    a = re.sub(r'\bFlutterActivity\b', 'FlutterFragmentActivity', a)
+    act.write_text(a, encoding='utf-8')
+    print(a)
 
 kts = pathlib.Path('android/app/build.gradle.kts')
 groovy = pathlib.Path('android/app/build.gradle')
