@@ -99,6 +99,11 @@ class NotificationService {
     );
   }
 
+  Future<void> cancelAll() async {
+    await init();
+    await _plugin.cancelAll();
+  }
+
   Future<void> cancelLive() async {
     await init();
     await _plugin.cancel(liveId);

@@ -207,6 +207,14 @@ class AppDatabase {
   Future<List<AttendanceRecord>> allAttendance() async =>
       (await db.rawQuery('$_attSelect ORDER BY a.check_in ASC')).map(AttendanceRecord.fromRow).toList();
 
+  /// حذف نهائي: يغلق القاعدة ويحذف ملفها ومفتاح تشفيرها من Keystore / Keychain.
+  Future<void> destroy() async {
+    final path = db.path;
+    await db.close();
+    await deleteDatabase(path);
+    await const FlutterSecureStorage().delete(key: _keyName);
+  }
+
   Future<void> wipe() async {
     for (final t in ['settings', 'attendance', 'breaks', 'sleep']) {
       await db.delete(t);

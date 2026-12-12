@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../state/providers.dart';
+
 /// سوق مالي وأوقاته بتوقيته المحلي.
 class Market {
   final String code;
@@ -12,20 +14,20 @@ class Market {
   final int open; // دقائق بالتوقيت المحلي للسوق
   final int close;
   final double tz; // فرق توقيت السوق عن غرينتش
-  final String? yahoo; // رمز المؤشر
+  final String site; // الموقع الرسمي للسوق (لعرض المؤشر من مصدره)
   final String indexName;
-  const Market(this.code, this.name, this.gulf, this.days, this.open, this.close, this.tz, this.yahoo, this.indexName);
+  const Market(this.code, this.name, this.gulf, this.days, this.open, this.close, this.tz, this.site, this.indexName);
 }
 
 const _sunThu = {7, 1, 2, 3, 4};
 const _monFri = {1, 2, 3, 4, 5};
 
 const markets = <Market>[
-  Market('TASI', 'السوق السعودي', true, _sunThu, 10 * 60, 15 * 60, 3, '^TASI.SR', 'تاسي'),
-  Market('DFM', 'سوق دبي المالي', true, _monFri, 10 * 60, 14 * 60 + 45, 4, 'DFMGI.AE', 'مؤشر دبي'),
-  Market('ADX', 'سوق أبوظبي', true, _monFri, 10 * 60, 14 * 60 + 45, 4, 'FADGI.FGI', 'مؤشر أبوظبي'),
-  Market('QSE', 'بورصة قطر', true, _sunThu, 9 * 60 + 30, 13 * 60, 3, '^QSI', 'مؤشر قطر'),
-  Market('NYSE', 'السوق الأمريكي', false, _monFri, 9 * 60 + 30, 16 * 60, -5, '^GSPC', 'S&P 500'),
+  Market('TASI', 'السوق السعودي', true, _sunThu, 10 * 60, 15 * 60, 3, 'https://www.saudiexchange.sa', 'تاسي'),
+  Market('DFM', 'سوق دبي المالي', true, _monFri, 10 * 60, 14 * 60 + 45, 4, 'https://www.dfm.ae', 'مؤشر دبي'),
+  Market('ADX', 'سوق أبوظبي', true, _monFri, 10 * 60, 14 * 60 + 45, 4, 'https://www.adx.ae', 'مؤشر أبوظبي'),
+  Market('QSE', 'بورصة قطر', true, _sunThu, 9 * 60 + 30, 13 * 60, 3, 'https://www.qe.com.qa', 'مؤشر قطر'),
+  Market('NYSE', 'السوق الأمريكي', false, _monFri, 9 * 60 + 30, 16 * 60, -5, 'https://www.nyse.com', 'S&P 500'),
 ];
 
 /// توقيت نيويورك الصيفي (من ثاني أحد في مارس إلى أول أحد في نوفمبر).
@@ -81,28 +83,7 @@ MarketStatus marketStatus(Market m, DateTime now) {
   return MarketStatus(false, now, hours);
 }
 
-class Quote {
-  final double price;
-  final double changePct;
-  const Quote(this.price, this.changePct);
-}
-
-/// آخر سعر لمؤشر (مصدر غير رسمي، قد لا يتوفر).
-Future<Quote?> fetchIndex(String symbol) async {
-  try {
-    final uri = Uri.parse('https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(symbol)}?range=5d&interval=1d');
-    final r = await http.get(uri, headers: {'User-Agent': 'Mozilla/5.0'}).timeout(const Duration(seconds: 10));
-    if (r.statusCode != 200) return null;
-    final meta = (jsonDecode(r.body)['chart']['result'][0]['meta']) as Map<String, dynamic>;
-    final price = (meta['regularMarketPrice'] as num).toDouble();
-    final prev = ((meta['chartPreviousClose'] ?? meta['previousClose']) as num?)?.toDouble();
-    return Quote(price, prev == null || prev == 0 ? 0 : (price - prev) / prev * 100);
-  } catch (_) {
-    return null;
-  }
-}
-
-/// سعر غرام الذهب عيار 24 بالريال (xaus.com مجاني بدون مفتاح).
+/// سعر غرام الذهب عيار 24 بالريال من xaus.com (مجاني بلا مفتاح).
 Future<double?> fetchGoldGram24Sar() async {
   try {
     final r = await http.get(Uri.parse('https://xaus.com/api/v1/spot')).timeout(const Duration(seconds: 10));
@@ -116,17 +97,48 @@ Future<double?> fetchGoldGram24Sar() async {
   }
 }
 
-class MarketData {
-  final Map<String, Quote?> indices;
-  final double? goldGram24;
-  final DateTime fetched;
-  const MarketData(this.indices, this.goldGram24, this.fetched);
+/// سعر الذهب مع وقت جلبه. إذا تعذّر الاتصال نعرض آخر سعر محفوظ مع وسمه بأنه قديم.
+class GoldPrice {
+  final double gram24Sar;
+  final DateTime at;
+  final bool live; // جُلب الآن من المصدر
+  const GoldPrice(this.gram24Sar, this.at, {this.live = true});
+
+  Map<String, dynamic> toJson() => {'v': gram24Sar, 't': at.millisecondsSinceEpoch};
+  static GoldPrice? fromJson(Map<String, dynamic>? j) => j == null || j['v'] == null || j['t'] == null
+      ? null
+      : GoldPrice((j['v'] as num).toDouble(), DateTime.fromMillisecondsSinceEpoch((j['t'] as num).toInt()), live: false);
 }
 
+/// حالة حداثة السعر: 0 حديث، 1 محفوظ من اليوم، 2 قديم (أكثر من 24 ساعة).
+int goldFreshness(GoldPrice g, DateTime now) {
+  if (g.live && now.difference(g.at) < const Duration(minutes: 30)) return 0;
+  return now.difference(g.at) > const Duration(hours: 24) ? 2 : 1;
+}
+
+class MarketData {
+  final GoldPrice? gold;
+  final DateTime fetched;
+  const MarketData(this.gold, this.fetched);
+}
+
+const _goldKey = 'gold_cache';
+
 final marketDataProvider = FutureProvider.autoDispose<MarketData>((ref) async {
-  final results = await Future.wait([
-    for (final m in markets) m.yahoo == null ? Future<Quote?>.value(null) : fetchIndex(m.yahoo!),
-  ]);
-  final gold = await fetchGoldGram24Sar();
-  return MarketData({for (var i = 0; i < markets.length; i++) markets[i].code: results[i]}, gold, DateTime.now());
+  final db = await ref.read(databaseProvider.future);
+  final now = DateTime.now();
+  final fresh = await fetchGoldGram24Sar();
+  GoldPrice? gold;
+  if (fresh != null) {
+    gold = GoldPrice(fresh, now);
+    await db.setSetting(_goldKey, jsonEncode(gold.toJson()));
+  } else {
+    final raw = await db.getSetting(_goldKey);
+    if (raw != null) {
+      try {
+        gold = GoldPrice.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (_) {}
+    }
+  }
+  return MarketData(gold, now);
 });

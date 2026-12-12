@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -25,6 +26,14 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
     ('قاعدة 50/30/20', 'نصف راتبك للاحتياجات، و30% للرغبات، و20% للادخار والاستثمار. مخطط الراتب في مهنيفو يحسبها لك.', 'قاعدة ميزانية شائعة'),
   ];
 
+  Future<void> _openSite(String url) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok && mounted) toast(context, 'تعذّر فتح الموقع');
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -32,7 +41,9 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
     final data = ref.watch(marketDataProvider);
     final md = data.valueOrNull;
     final list = markets.where((m) => _region == 0 || (_region == 1 ? m.gulf : !m.gulf)).toList();
-    final gold = md?.goldGram24 == null ? null : md!.goldGram24! * _karat / 24;
+    final g = md?.gold;
+    final gold = g == null ? null : g.gram24Sar * _karat / 24;
+    final fresh = g == null ? null : goldFreshness(g, now);
 
     return Scaffold(
       body: GlowBackground(
@@ -56,7 +67,6 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                     Builder(builder: (_) {
                       final m = list[i];
                       final st = marketStatus(m, now);
-                      final q = md?.indices[m.code];
                       final until = st.nextChange.difference(now);
                       final when = until.inHours < 24
                           ? 'بعد ${until.inHours > 0 ? '${until.inHours} س' : '${until.inMinutes} د'}'
@@ -81,18 +91,18 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                             ]),
                           ),
                           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                            Text(
-                              q == null ? (data.isLoading ? '...' : '—') : _fmt(q.price),
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () => _openSite(m.site),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 2),
+                                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                  Text(m.indexName, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.blueSoft)),
+                                  const SizedBox(width: 3),
+                                  Icon(Icons.open_in_new, size: 13, color: p.blueSoft),
+                                ]),
+                              ),
                             ),
-                            if (q != null)
-                              Row(mainAxisSize: MainAxisSize.min, children: [
-                                Icon(q.changePct >= 0 ? Icons.arrow_drop_up : Icons.arrow_drop_down,
-                                    size: 16, color: q.changePct >= 0 ? p.greenSoft : p.red),
-                                Text('${q.changePct.abs().toStringAsFixed(2)}%',
-                                    textDirection: TextDirection.ltr,
-                                    style: TextStyle(fontSize: 10, color: q.changePct >= 0 ? p.greenSoft : p.red)),
-                              ]),
                             const SizedBox(height: 2),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
@@ -146,9 +156,17 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                     ]),
                     const SizedBox(height: 8),
                     Text(
-                      md == null ? 'جارٍ التحميل' : 'آخر تحديث ${timeLabel(md.fetched)} · المصدر: xaus.com',
-                      style: TextStyle(fontSize: 10, color: p.muted),
+                      g == null
+                          ? (data.isLoading ? 'جارٍ التحميل' : 'تعذّر جلب السعر ولا يوجد سعر محفوظ. اسحب للتحديث.')
+                          : switch (fresh) {
+                              0 => 'محدّث ${timeLabel(g.at)} · المصدر: xaus.com (سعر فوري تقريبي)',
+                              1 => 'غير متصل · آخر سعر محفوظ ${timeLabel(g.at)} · xaus.com',
+                              _ => 'سعر قديم من ${dayMonth(g.at)} ${timeLabel(g.at)} · تحقق قبل أي قرار',
+                            },
+                      style: TextStyle(fontSize: 10, color: fresh == 2 ? p.red : p.muted),
                     ),
+                    Text('سعر السوق العالمي للمعدن فقط، ولا يشمل المصنعية أو ضريبة القيمة المضافة.',
+                        style: TextStyle(fontSize: 10, color: p.muted)),
                   ]),
                 ),
                 const SizedBox(height: 18),
@@ -182,7 +200,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                     ),
                   ),
                 Text(
-                  'لا يوجد استثمار بلا مخاطرة إطلاقًا. هذه معلومات تثقيفية عامة وليست توصية استثمارية. أسعار المؤشرات من مصدر عام غير رسمي وقد تتأخر.',
+                  'لا يوجد استثمار بلا مخاطرة إطلاقًا. هذه معلومات تثقيفية عامة وليست توصية استثمارية. قيم المؤشرات تُعرض من مواقع الأسواق الرسمية، وأوقات التداول محسوبة محليًا ولا تشمل العطل الاستثنائية.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10, height: 1.6, color: p.muted),
                 ),
@@ -192,12 +210,5 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
         ),
       ),
     );
-  }
-
-  static String _fmt(double v) {
-    final s = v.toStringAsFixed(v >= 1000 ? 0 : 2);
-    final parts = s.split('.');
-    final i = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
-    return parts.length > 1 ? '$i.${parts[1]}' : i;
   }
 }

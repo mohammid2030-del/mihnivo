@@ -110,6 +110,143 @@ class HomeScreen extends ConsumerWidget {
     final name = profile!.name;
     final greeting = name.isEmpty ? 'أهلًا' : 'أهلًا، $name';
 
+    final sections = <String, Widget? Function()>{
+      'pay': () =>
+            Row(children: [
+              Expanded(
+                child: GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  onTap: () => onOpenTab(2),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('نزول الراتب بعد', style: TextStyle(fontSize: 12, color: p.muted)),
+                    const SizedBox(height: 4),
+                    Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Text(payday == null ? '—' : '${daysBetween(now, payday)}',
+                          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
+                      const SizedBox(width: 6),
+                      Text('يوم', style: TextStyle(fontSize: 13, color: p.sub)),
+                    ]),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(3),
+                      child: LinearProgressIndicator(value: cycleProgress, minHeight: 6, backgroundColor: p.track, color: p.sub),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  onTap: () => onOpenTab(2),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('دخلك اليوم (تقديري)', style: TextStyle(fontSize: 12, color: p.muted)),
+                    const SizedBox(height: 4),
+                    Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            todayIncome == null ? '—' : (hide ? '••••' : money(todayIncome)),
+                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('ر.س', style: TextStyle(fontSize: 13, color: p.sub)),
+                    ]),
+                    Text(salary == null ? 'أضف راتبك من تبويب الراتب' : 'يزيد مع كل دقيقة عمل',
+                        style: TextStyle(fontSize: 11, color: p.greenSoft)),
+                  ]),
+                ),
+              ),
+            ]),
+      'next': () => next == null
+          ? null
+          :
+              GlassCard(
+                radius: 20,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                onTap: () => onOpenTab(1),
+                child: Row(children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(color: next.kind.color.withAlpha(36), borderRadius: BorderRadius.circular(14)),
+                    child: Icon(next.kind == ShiftKind.night ? Icons.nightlight_round : Icons.wb_sunny_outlined,
+                        color: next.kind.color, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('المناوبة القادمة · ${weekdayName(next.start)}', style: TextStyle(fontSize: 12, color: p.muted)),
+                      Text('${next.kind.label} ${timeLabel(next.start)} – ${timeLabel(next.end)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(8)),
+                    child: Text('بعد ${next.start.difference(now).inHours} س', style: TextStyle(fontSize: 11, color: p.sub)),
+                  ),
+                ]),
+              ),
+      'week': () =>
+            GlassCard(
+              radius: 20,
+              child: Column(children: [
+                Row(children: [
+                  const Expanded(child: Text('ساعات هذا الأسبوع', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                  Text('${hoursLabel(weekTotal)} من ${hoursLabel(weekScheduled)} ساعة', style: TextStyle(fontSize: 12, color: p.muted)),
+                ]),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 72,
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    for (var i = 0; i < 7; i++)
+                      Expanded(
+                        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 400),
+                            width: 26,
+                            height: (4 + perDay[i].inMinutes / 60 / 12 * 46).clamp(4, 50).toDouble(),
+                            decoration: BoxDecoration(
+                              color: i == todayIdx ? AppColors.blue : (perDay[i] > const Duration(hours: 8) ? p.sub : p.barIdle),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(shortDaysFromSunday[i], style: TextStyle(fontSize: 11, color: p.muted)),
+                        ]),
+                      ),
+                  ]),
+                ),
+              ]),
+            ),
+      'tip': () =>
+            GlassCard(
+              radius: 20,
+              color: AppColors.blue.withAlpha(26),
+              borderColor: AppColors.blue.withAlpha(72),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeavesScreen())),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.auto_awesome, size: 20, color: p.blueSoft),
+                const SizedBox(width: 10),
+                Expanded(child: Text(tip, style: TextStyle(fontSize: 13, height: 1.6, color: p.dark ? const Color(0xFFD6E4FF) : const Color(0xFF1E3A6E)))),
+              ]),
+            ),
+    };
+    final hidden = prefs.homeHidden.toSet();
+    final ordered = [
+      for (final id in prefs.homeOrder)
+        if (!hidden.contains(id)) sections[id]?.call(),
+    ].whereType<Widget>().toList();
+
     return GlowBackground(
       child: SafeArea(
         bottom: false,
@@ -191,142 +328,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
               ]),
             ),
-            const SizedBox(height: 12),
-
-            // الراتب والدخل
-            Row(children: [
-              Expanded(
-                child: GlassCard(
-                  radius: 20,
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  onTap: () => onOpenTab(2),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('نزول الراتب بعد', style: TextStyle(fontSize: 12, color: p.muted)),
-                    const SizedBox(height: 4),
-                    Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                      Text(payday == null ? '—' : '${daysBetween(now, payday)}',
-                          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
-                      const SizedBox(width: 6),
-                      Text('يوم', style: TextStyle(fontSize: 13, color: p.sub)),
-                    ]),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: LinearProgressIndicator(value: cycleProgress, minHeight: 6, backgroundColor: p.track, color: p.sub),
-                    ),
-                  ]),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GlassCard(
-                  radius: 20,
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  onTap: () => onOpenTab(2),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('دخلك اليوم (تقديري)', style: TextStyle(fontSize: 12, color: p.muted)),
-                    const SizedBox(height: 4),
-                    Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            todayIncome == null ? '—' : (hide ? '••••' : money(todayIncome)),
-                            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()]),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text('ر.س', style: TextStyle(fontSize: 13, color: p.sub)),
-                    ]),
-                    Text(salary == null ? 'أضف راتبك من تبويب الراتب' : 'يزيد مع كل دقيقة عمل',
-                        style: TextStyle(fontSize: 11, color: p.greenSoft)),
-                  ]),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 12),
-
-            // المناوبة القادمة
-            if (next != null)
-              GlassCard(
-                radius: 20,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                onTap: () => onOpenTab(1),
-                child: Row(children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: next.kind.color.withAlpha(36), borderRadius: BorderRadius.circular(14)),
-                    child: Icon(next.kind == ShiftKind.night ? Icons.nightlight_round : Icons.wb_sunny_outlined,
-                        color: next.kind.color, size: 22),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('المناوبة القادمة · ${weekdayName(next.start)}', style: TextStyle(fontSize: 12, color: p.muted)),
-                      Text('${next.kind.label} ${timeLabel(next.start)} – ${timeLabel(next.end)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                    ]),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(8)),
-                    child: Text('بعد ${next.start.difference(now).inHours} س', style: TextStyle(fontSize: 11, color: p.sub)),
-                  ),
-                ]),
-              ),
-            const SizedBox(height: 12),
-
-            // ساعات الأسبوع
-            GlassCard(
-              radius: 20,
-              child: Column(children: [
-                Row(children: [
-                  const Expanded(child: Text('ساعات هذا الأسبوع', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                  Text('${hoursLabel(weekTotal)} من ${hoursLabel(weekScheduled)} ساعة', style: TextStyle(fontSize: 12, color: p.muted)),
-                ]),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 72,
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    for (var i = 0; i < 7; i++)
-                      Expanded(
-                        child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 400),
-                            width: 26,
-                            height: (4 + perDay[i].inMinutes / 60 / 12 * 46).clamp(4, 50).toDouble(),
-                            decoration: BoxDecoration(
-                              color: i == todayIdx ? AppColors.blue : (perDay[i] > const Duration(hours: 8) ? p.sub : p.barIdle),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(shortDaysFromSunday[i], style: TextStyle(fontSize: 11, color: p.muted)),
-                        ]),
-                      ),
-                  ]),
-                ),
-              ]),
-            ),
-            const SizedBox(height: 12),
-
-            // اقتراح ذكي
-            GlassCard(
-              radius: 20,
-              color: AppColors.blue.withAlpha(26),
-              borderColor: AppColors.blue.withAlpha(72),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeavesScreen())),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.auto_awesome, size: 20, color: p.blueSoft),
-                const SizedBox(width: 10),
-                Expanded(child: Text(tip, style: TextStyle(fontSize: 13, height: 1.6, color: p.dark ? const Color(0xFFD6E4FF) : const Color(0xFF1E3A6E)))),
-              ]),
-            ),
+            for (final w in ordered) ...[const SizedBox(height: 12), w],
           ],
         ),
       ),

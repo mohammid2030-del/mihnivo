@@ -25,13 +25,38 @@ receivers = '''
 x = x.replace('</application>', receivers, 1)
 m.write_text(x, encoding='utf-8')
 
-# local_auth يحتاج FlutterFragmentActivity
+# MainActivity: FlutterFragmentActivity (للبصمة) + قناة FLAG_SECURE لحماية المعاينة
 for act in pathlib.Path('android/app/src/main').rglob('MainActivity.*'):
-    a = act.read_text(encoding='utf-8')
-    a = a.replace('io.flutter.embedding.android.FlutterActivity', 'io.flutter.embedding.android.FlutterFragmentActivity')
-    a = re.sub(r'\bFlutterActivity\b', 'FlutterFragmentActivity', a)
-    act.write_text(a, encoding='utf-8')
-    print(a)
+    pkg = re.search(r'^package\s+([\w.]+)', act.read_text(encoding='utf-8'), re.M).group(1)
+    kt = act.with_suffix('.kt')
+    if act.suffix != '.kt':
+        act.unlink()
+    kt.write_text(f'''package {pkg}
+
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterFragmentActivity() {{
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mihnivo/secure").setMethodCallHandler {{ call, result ->
+            if (call.method == "setSecure") {{
+                val on = call.arguments as? Boolean ?: true
+                runOnUiThread {{
+                    if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }}
+                result.success(null)
+            }} else {{
+                result.notImplemented()
+            }}
+        }}
+    }}
+}}
+''', encoding='utf-8')
+    print(kt.read_text(encoding='utf-8'))
 
 kts = pathlib.Path('android/app/build.gradle.kts')
 groovy = pathlib.Path('android/app/build.gradle')

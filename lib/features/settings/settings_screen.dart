@@ -10,9 +10,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../services/notifications.dart';
 import '../../services/secure_files.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../home/home_customize_screen.dart';
 import '../onboarding/setup_screen.dart';
 import '../paywall/paywall_screen.dart';
 import '../salary/salary_setup_screen.dart';
@@ -87,7 +89,7 @@ class SettingsScreen extends ConsumerWidget {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('حذف جميع البيانات؟'),
-        content: const Text('سيتم حذف كل بياناتك ومستندات الخزنة من هذا الجهاز نهائيًا.'),
+        content: const Text('سيُحذف ملف قاعدة البيانات ومستندات الخزنة ومفاتيح تشفيرها والتذكيرات المجدولة من هذا الجهاز. لا يمكن التراجع، ولن تبقى إلا النسخ الاحتياطية التي صدّرتها بنفسك.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
           TextButton(onPressed: () => Navigator.pop(c, true), child: Text('حذف', style: TextStyle(color: c.pal.red))),
@@ -95,6 +97,7 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
+    await NotificationService.instance.cancelAll();
     await SecureFiles.instance.wipe();
     await ref.read(profileProvider.notifier).wipeAll();
     if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
@@ -183,7 +186,8 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 const ListRow(label: 'اللغة', value: 'العربية'),
-                const ListRow(label: 'العملة', value: 'ريال سعودي', last: true),
+                const ListRow(label: 'العملة', value: 'ريال سعودي'),
+              ListRow(label: 'تخصيص الرئيسية', last: true, onTap: () => _go(context, const HomeCustomizeScreen())),
               ]),
             ),
             const SectionLabel('الخصوصية والأمان'),
@@ -193,8 +197,16 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: AppSwitch(label: 'القفل بالبصمة', value: prefs.bioLock, onChanged: (v) => _toggleBio(context, ref, prefs, v)),
               ),
               ListRow(
-                label: 'إخفاء المبالغ في الرئيسية',
+                label: 'وضع الخصوصية (إخفاء المبالغ)',
                 trailing: AppSwitch(label: 'إخفاء المبالغ', value: prefs.hideHome, onChanged: (v) => pn.save(prefs.copyWith(hideHome: v))),
+              ),
+              ListRow(
+                label: 'إخفاء المحتوى في التطبيقات الحديثة',
+                trailing: AppSwitch(
+                  label: 'حماية المعاينة',
+                  value: prefs.privacyPreview,
+                  onChanged: (v) => pn.save(prefs.copyWith(privacyPreview: v)),
+                ),
               ),
               ListRow(
                 label: 'تذكيرات الدوام والصلاة',
@@ -210,7 +222,7 @@ class SettingsScreen extends ConsumerWidget {
               ListRow(label: 'حذف جميع البيانات', color: p.red, last: true, onTap: () => _confirmWipe(context, ref)),
             ]),
             const SizedBox(height: 16),
-            Center(child: Text('Mihnivo 1.0.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
+            Center(child: Text('Mihnivo 1.3.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
           ],
         ),
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
+import '../services/privacy.dart';
 import '../services/secure_files.dart';
 import '../state/providers.dart';
 
@@ -16,6 +17,7 @@ class LockGate extends ConsumerStatefulWidget {
 class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver {
   bool _unlocked = false;
   bool _busy = false;
+  bool _covered = false; // غطاء يخفي المحتوى في شاشة التطبيقات الحديثة
   DateTime? _pausedAt;
 
   @override
@@ -33,6 +35,11 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final privacy = ref.read(prefsProvider).valueOrNull?.privacyPreview ?? true;
+    if (privacy) {
+      final cover = state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden;
+      if (cover != _covered) setState(() => _covered = cover);
+    }
     if (state == AppLifecycleState.paused) _pausedAt = DateTime.now();
     if (state == AppLifecycleState.resumed && _pausedAt != null) {
       final away = DateTime.now().difference(_pausedAt!);
@@ -45,6 +52,7 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
 
   Future<void> _tryUnlock() async {
     final prefs = await ref.read(prefsProvider.future);
+    PrivacyGuard.setSecure(prefs.privacyPreview);
     if (!prefs.bioLock) {
       if (mounted) setState(() => _unlocked = true);
       return;
@@ -56,10 +64,24 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     if (mounted) setState(() => _unlocked = ok);
   }
 
+  Widget _cover(BuildContext context) {
+    final p = context.pal;
+    return ColoredBox(
+      color: p.bgDeep,
+      child: Center(child: Icon(Icons.lock_outline, size: 48, color: p.sub)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final lockOn = ref.watch(prefsProvider).valueOrNull?.bioLock ?? false;
-    if (!lockOn || _unlocked) return widget.child;
+    final prefs = ref.watch(prefsProvider).valueOrNull;
+    ref.listen(prefsProvider.select((v) => v.valueOrNull?.privacyPreview), (_, on) {
+      if (on != null) PrivacyGuard.setSecure(on);
+    });
+    final lockOn = prefs?.bioLock ?? false;
+    if (!lockOn || _unlocked) {
+      return Stack(children: [widget.child, if (_covered) Positioned.fill(child: _cover(context))]);
+    }
     final p = context.pal;
     return Scaffold(
       backgroundColor: p.bgDeep,

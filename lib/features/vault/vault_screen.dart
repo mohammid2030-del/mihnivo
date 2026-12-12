@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -19,8 +20,12 @@ class VaultScreen extends ConsumerStatefulWidget {
   ConsumerState<VaultScreen> createState() => _VaultScreenState();
 }
 
-class _VaultScreenState extends ConsumerState<VaultScreen> {
+class _VaultScreenState extends ConsumerState<VaultScreen> with WidgetsBindingObserver {
+  /// تُقفل الخزنة بعد هذه المدة دون لمس، أو إذا بقي التطبيق في الخلفية أطول منها.
+  static const autoLockAfter = Duration(minutes: 2);
   bool _locked = true;
+  Timer? _idle;
+  DateTime? _bgAt;
   int? _folder; // تصفية حسب المجلد
   bool _busy = false;
 
@@ -28,17 +33,55 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
   static const _colors = [AppColors.blue, AppColors.green, AppColors.amber, Color(0xFFC9CED6)];
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _idle?.cancel();
     SecureFiles.instance.clearTemp();
     super.dispose();
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_locked) return;
+    if (state == AppLifecycleState.paused) {
+      _bgAt = DateTime.now();
+      _idle?.cancel(); // لا نحذف الملف المؤقت وهو مفتوح في عارض خارجي
+    } else if (state == AppLifecycleState.resumed) {
+      final away = _bgAt == null ? Duration.zero : DateTime.now().difference(_bgAt!);
+      _bgAt = null;
+      if (away > autoLockAfter) {
+        _lock();
+      } else {
+        _touch();
+      }
+    }
+  }
+
+  void _touch() {
+    if (_locked) return;
+    _idle?.cancel();
+    _idle = Timer(autoLockAfter, _lock);
+  }
+
   Future<void> _unlock() async {
     final ok = await BioAuth.authenticate('افتح الخزنة الآمنة');
-    if (ok && mounted) setState(() => _locked = false);
+    if (ok && mounted) {
+      setState(() => _locked = false);
+      _touch();
+      try {
+        await SecureFiles.instance.migrateLegacy(); // ترقية الملفات القديمة إلى AES-GCM
+      } catch (_) {}
+    }
   }
 
   Future<void> _lock() async {
+    _idle?.cancel();
     await SecureFiles.instance.clearTemp();
     if (mounted) setState(() => _locked = true);
   }
@@ -164,6 +207,14 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
     final docs = ref.watch(vaultProvider).valueOrNull?.docs ?? const <VaultDoc>[];
     final shown = _folder == null ? docs : docs.where((d) => d.folder == _folder).toList();
 
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (_) => _touch(),
+      child: _unlockedView(context, p, docs, shown),
+    );
+  }
+
+  Widget _unlockedView(BuildContext context, Palette p, List<VaultDoc> docs, List<VaultDoc> shown) {
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -184,7 +235,7 @@ class _VaultScreenState extends ConsumerState<VaultScreen> {
               child: Row(children: [
                 Icon(Icons.verified_user_outlined, size: 16, color: p.greenSoft),
                 const SizedBox(width: 8),
-                Text('مشفّرة على جهازك بـ AES-256', style: TextStyle(fontSize: 12, color: p.greenSoft)),
+                Text('مشفّرة على جهازك (AES-256-GCM) · تُقفل تلقائيًا بعد دقيقتين', style: TextStyle(fontSize: 12, color: p.greenSoft)),
               ]),
             ),
             const SizedBox(height: 12),

@@ -60,7 +60,8 @@ class ProfileNotifier extends AsyncNotifier<Profile> {
 
   Future<void> wipeAll() async {
     final db = await ref.read(databaseProvider.future);
-    await db.wipe();
+    await db.destroy();
+    ref.invalidate(databaseProvider); // تُفتح قاعدة جديدة فارغة بمفتاح جديد
     ref.invalidate(attendanceProvider);
     ref.invalidate(prefsProvider);
     ref.invalidate(salaryProvider);
@@ -226,8 +227,11 @@ class Prefs {
   final bool notifyPrayer;
   final int shiftLeadMinutes;
   final int themeMode; // 0 ليلي، 1 نهاري، 2 تلقائي
-  final bool hideHome;
+  final bool hideHome; // وضع الخصوصية: إخفاء المبالغ
   final bool bioLock;
+  final bool privacyPreview; // حماية المعاينة في التطبيقات الحديثة
+  final List<String> homeOrder; // ترتيب بطاقات الرئيسية
+  final List<String> homeHidden; // البطاقات المخفية
   const Prefs({
     this.cityIndex = 0,
     this.notifyShift = true,
@@ -236,6 +240,9 @@ class Prefs {
     this.themeMode = 0,
     this.hideHome = false,
     this.bioLock = false,
+    this.privacyPreview = true,
+    this.homeOrder = const ['pay', 'next', 'week', 'tip'],
+    this.homeHidden = const [],
   });
 
   City get city => cities[cityIndex.clamp(0, cities.length - 1)];
@@ -246,7 +253,18 @@ class Prefs {
         _ => ThemeMode.dark,
       };
 
-  Prefs copyWith({int? cityIndex, bool? notifyShift, bool? notifyPrayer, int? themeMode, bool? hideHome, bool? bioLock}) => Prefs(
+  Prefs copyWith({
+    int? cityIndex,
+    bool? notifyShift,
+    bool? notifyPrayer,
+    int? themeMode,
+    bool? hideHome,
+    bool? bioLock,
+    bool? privacyPreview,
+    List<String>? homeOrder,
+    List<String>? homeHidden,
+  }) =>
+      Prefs(
         cityIndex: cityIndex ?? this.cityIndex,
         notifyShift: notifyShift ?? this.notifyShift,
         notifyPrayer: notifyPrayer ?? this.notifyPrayer,
@@ -254,6 +272,9 @@ class Prefs {
         themeMode: themeMode ?? this.themeMode,
         hideHome: hideHome ?? this.hideHome,
         bioLock: bioLock ?? this.bioLock,
+        privacyPreview: privacyPreview ?? this.privacyPreview,
+        homeOrder: homeOrder ?? this.homeOrder,
+        homeHidden: homeHidden ?? this.homeHidden,
       );
 
   Map<String, dynamic> toJson() => {
@@ -264,6 +285,9 @@ class Prefs {
         'theme': themeMode,
         'hide': hideHome,
         'bio': bioLock,
+        'pp': privacyPreview,
+        'ho': homeOrder,
+        'hh': homeHidden,
       };
 
   factory Prefs.fromJson(Map<String, dynamic> j) => Prefs(
@@ -274,7 +298,17 @@ class Prefs {
         themeMode: j['theme'] as int? ?? 0,
         hideHome: j['hide'] as bool? ?? false,
         bioLock: j['bio'] as bool? ?? false,
+        privacyPreview: j['pp'] as bool? ?? true,
+        homeOrder: _mergeOrder((j['ho'] as List?)?.cast<String>()),
+        homeHidden: (j['hh'] as List?)?.cast<String>() ?? const [],
       );
+
+  /// يضمن ظهور أي بطاقة جديدة تُضاف في إصدارات لاحقة.
+  static List<String> _mergeOrder(List<String>? saved) {
+    const all = ['pay', 'next', 'week', 'tip'];
+    if (saved == null) return all;
+    return [...saved.where(all.contains), ...all.where((x) => !saved.contains(x))];
+  }
 }
 
 class PrefsNotifier extends JsonNotifier<Prefs> {

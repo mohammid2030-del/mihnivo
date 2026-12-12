@@ -1,33 +1,31 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
-import 'package:encrypt/encrypt.dart' as enc;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// تشفير ملفات الخزنة بـ AES-256 بمفتاح محفوظ في خزنة النظام.
+import 'crypto_box.dart';
+
+/// ملفات الخزنة مشفّرة بـ AES-256-GCM (مُصادَق) بمفتاح عشوائي محفوظ في Keystore / Keychain.
 class SecureFiles {
   SecureFiles._();
   static final instance = SecureFiles._();
 
   static const _keyName = 'mihnivo_vault_key';
-  enc.Key? _key;
+  Uint8List? _key;
 
-  Future<enc.Key> _vaultKey() async {
+  Future<Uint8List> _vaultKey() async {
     if (_key != null) return _key!;
     const storage = FlutterSecureStorage();
     var b64 = await storage.read(key: _keyName);
     if (b64 == null) {
-      final rnd = Random.secure();
-      b64 = base64Encode(List<int>.generate(32, (_) => rnd.nextInt(256)));
+      b64 = base64Encode(CryptoBox.randomBytes(32));
       await storage.write(key: _keyName, value: b64);
     }
-    return _key = enc.Key(base64Decode(b64));
+    return _key = Uint8List.fromList(base64Decode(b64));
   }
 
   Future<Directory> _dir() async {
@@ -36,32 +34,38 @@ class SecureFiles {
     return d;
   }
 
-  static Uint8List _encrypt(enc.Key key, Uint8List data) {
-    final iv = enc.IV.fromSecureRandom(16);
-    final out = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc)).encryptBytes(data, iv: iv);
-    return Uint8List.fromList([...iv.bytes, ...out.bytes]);
-  }
-
-  static Uint8List _decrypt(enc.Key key, Uint8List data) {
-    final iv = enc.IV(data.sublist(0, 16));
-    final body = enc.Encrypted(data.sublist(16));
-    return Uint8List.fromList(enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc)).decryptBytes(body, iv: iv));
-  }
-
   Future<void> store(String id, Uint8List data) async {
     final f = File(p.join((await _dir()).path, '$id.bin'));
-    await f.writeAsBytes(_encrypt(await _vaultKey(), data), flush: true);
+    await f.writeAsBytes(CryptoBox.sealVault(await _vaultKey(), data), flush: true);
   }
 
-  /// يفك التشفير إلى ملف مؤقت لفتحه، ويُحذف عند إغلاق الخزنة.
+  /// يفك التشفير إلى ملف مؤقت لفتحه (يُحذف عند قفل الخزنة).
+  /// الملفات بالصيغة القديمة تُعاد كتابتها بالصيغة الجديدة تلقائيًا.
   Future<File> openTemp(String id, String name) async {
     final f = File(p.join((await _dir()).path, '$id.bin'));
-    final plain = _decrypt(await _vaultKey(), await f.readAsBytes());
+    final data = await f.readAsBytes();
+    final key = await _vaultKey();
+    final plain = CryptoBox.openVault(key, data);
+    if (CryptoBox.isLegacyVault(data)) await f.writeAsBytes(CryptoBox.sealVault(key, plain), flush: true);
     final tmpDir = Directory(p.join((await getTemporaryDirectory()).path, 'vault_open'));
     if (!await tmpDir.exists()) await tmpDir.create(recursive: true);
     final out = File(p.join(tmpDir.path, name));
     await out.writeAsBytes(plain, flush: true);
     return out;
+  }
+
+  /// يرقّي كل ملفات الخزنة القديمة إلى الصيغة الجديدة. يعيد عدد الملفات المرقّاة.
+  Future<int> migrateLegacy() async {
+    final key = await _vaultKey();
+    var n = 0;
+    await for (final e in (await _dir()).list()) {
+      if (e is! File || !e.path.endsWith('.bin')) continue;
+      final data = await e.readAsBytes();
+      if (!CryptoBox.isLegacyVault(data)) continue;
+      await e.writeAsBytes(CryptoBox.sealVault(key, CryptoBox.openVault(key, data)), flush: true);
+      n++;
+    }
+    return n;
   }
 
   Future<void> clearTemp() async {
@@ -74,21 +78,19 @@ class SecureFiles {
     if (await f.exists()) await f.delete();
   }
 
+  /// يحذف الملفات والمفتاح (لا يمكن استعادتها بعد ذلك).
   Future<void> wipe() async {
     final d = await _dir();
     if (await d.exists()) await d.delete(recursive: true);
+    await clearTemp();
+    await const FlutterSecureStorage().delete(key: _keyName);
+    _key = null;
   }
 
   // ---------- نسخة احتياطية بكلمة مرور ----------
 
-  static enc.Key _passKey(String password) =>
-      enc.Key(Uint8List.fromList(sha256.convert(utf8.encode('mihnivo:$password')).bytes));
-
-  static Uint8List encryptWithPassword(String password, String json) =>
-      _encrypt(_passKey(password), Uint8List.fromList(utf8.encode(json)));
-
-  static String decryptWithPassword(String password, Uint8List data) =>
-      utf8.decode(_decrypt(_passKey(password), data));
+  static Uint8List encryptWithPassword(String password, String json) => CryptoBox.sealBackup(password, json);
+  static String decryptWithPassword(String password, Uint8List data) => CryptoBox.openBackup(password, data);
 }
 
 /// المصادقة بالبصمة أو رمز الجهاز.

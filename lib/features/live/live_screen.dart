@@ -21,11 +21,13 @@ Future<void> checkInOrOut(BuildContext context, WidgetRef ref) async {
   final salary = ref.read(salaryProvider).valueOrNull?.config;
   final closed = await ref.read(attendanceProvider.notifier).toggle();
   if (closed != null && pattern != null && context.mounted) {
-    await showShiftSummary(context, closed, pattern, salary);
+    final hide = ref.read(prefsProvider).valueOrNull?.hideHome ?? false;
+    await showShiftSummary(context, closed, pattern, salary, hideMoney: hide);
   }
 }
 
-Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPattern pattern, SalaryConfig? salary) {
+Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPattern pattern, SalaryConfig? salary,
+    {bool hideMoney = false}) {
   final end = r.checkOut ?? DateTime.now();
   final s = liveState(r, pattern, salary, end);
   return showModalBottomSheet(
@@ -55,7 +57,7 @@ Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPatt
                 _SummaryStat('إضافي', hoursLabel(s.overtime)),
                 _SummaryStat('استراحات', '${s.breaks.inMinutes} د'),
               ]),
-              if (s.income != null) ...[
+              if (s.income != null && !hideMoney) ...[
                 const SizedBox(height: 12),
                 Text('دخلك التقديري لهذا الدوام: ${money(s.income!)} ر.س', style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w600)),
               ],

@@ -15,6 +15,7 @@ import 'package:mihnivo/data/models.dart';
 import 'package:mihnivo/domain/payroll.dart';
 import 'package:mihnivo/domain/ready.dart';
 import 'package:mihnivo/features/attendance/attendance_log_screen.dart';
+import 'package:mihnivo/features/home/home_customize_screen.dart';
 import 'package:mihnivo/features/hubs/life_hub.dart';
 import 'package:mihnivo/features/hubs/more_hub.dart';
 import 'package:mihnivo/features/live/live_screen.dart';
@@ -151,11 +152,13 @@ Future<void> loadFonts() async {
   }
 }
 
-Widget app(Widget home, {required bool dark}) => ProviderScope(
+Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
       overrides: [
         profileProvider.overrideWith(FakeProfile.new),
         attendanceProvider.overrideWith(FakeAttendance.new),
-        prefsProvider.overrideWith(() => FakePrefs(Prefs(themeMode: dark ? 0 : 1))),
+        prefsProvider.overrideWith(() => FakePrefs(variant == 1
+            ? Prefs(themeMode: dark ? 0 : 1, hideHome: true, homeOrder: const ['tip', 'week', 'pay', 'next'], homeHidden: const ['next'])
+            : Prefs(themeMode: dark ? 0 : 1))),
         salaryProvider.overrideWith(FakeSalary.new),
         leavesProvider.overrideWith(FakeLeaves.new),
         plannerProvider.overrideWith(FakePlanner.new),
@@ -166,13 +169,7 @@ Widget app(Widget home, {required bool dark}) => ProviderScope(
         sleepProvider.overrideWith(FakeSleep.new),
         readyProvider.overrideWith(FakeReady.new),
         uiProvider.overrideWith(FakeUi.new),
-        marketDataProvider.overrideWith((ref) async => MarketData({
-              'TASI': const Quote(11482.30, 0.84),
-              'DFM': const Quote(5912.4, -0.32),
-              'ADX': null,
-              'QSE': const Quote(10940.1, 0.12),
-              'NYSE': const Quote(6410.55, 0.41),
-            }, 455.20, fixedNow)),
+        marketDataProvider.overrideWith((ref) async => MarketData(GoldPrice(455.20, fixedNow.subtract(const Duration(minutes: 5))), fixedNow)),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -211,6 +208,8 @@ void main() {
     '17_attendance_log': (const AttendanceLogScreen(), 1000),
     '18_life_hub': (const Scaffold(body: LifeHub()), 900),
     '19_more_hub': (const Scaffold(body: MoreHub()), 1500),
+    '20_home_customize': (const HomeCustomizeScreen(), 844),
+    '21_home_hidden_money': (const Shell(), 1100),
   };
 
   for (final dark in [true, false]) {
@@ -220,7 +219,7 @@ void main() {
         tester.view.physicalSize = Size(390 * 2, e.value.$2 * 2);
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(app(e.value.$1, dark: dark));
+        await tester.pumpWidget(app(e.value.$1, dark: dark, variant: e.key == '21_home_hidden_money' ? 1 : 0));
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 200));
         }

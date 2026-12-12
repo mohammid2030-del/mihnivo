@@ -55,7 +55,8 @@ class SalaryScreen extends ConsumerStatefulWidget {
 }
 
 class _SalaryScreenState extends ConsumerState<SalaryScreen> {
-  bool _hidden = false;
+  bool? _hiddenOverride;
+  bool get _hidden => _hiddenOverride ?? (ref.read(prefsProvider).valueOrNull?.hideHome ?? false);
   String _m(double v) => _hidden ? '••••' : money(v);
 
   @override
@@ -138,7 +139,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
               SquareButton(
                 icon: _hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                 label: _hidden ? 'إظهار المبالغ' : 'إخفاء المبالغ',
-                onTap: () => setState(() => _hidden = !_hidden),
+                onTap: () => setState(() => _hiddenOverride = !_hidden),
               ),
             ]),
             const SizedBox(height: 14),
