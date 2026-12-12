@@ -149,7 +149,7 @@ void main() {
       final s = LeavesState(annualEntitlement: 21, leaves: [
         Leave(id: 1, type: LeaveType.annual, start: DateTime(2026, 3, 1), days: 5),
         Leave(id: 2, type: LeaveType.annual, start: DateTime(2025, 3, 1), days: 7),
-        Leave(id: 3, type: LeaveType.sick, start: DateTime(2026, 4, 1), days: 2),
+        Leave(id: 3, type: LeaveType.sick, start: DateTime(2026, 4, 10), days: 2),
         Leave(id: 4, type: LeaveType.permission, start: DateTime(2026, 4, 2), hours: 1.5),
       ]);
       expect(s.usedAnnual(2026), 5);

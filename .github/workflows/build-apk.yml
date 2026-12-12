@@ -34,7 +34,7 @@ jobs:
         run: |
           set -o pipefail
           report() {
-            grep -E "error|Error|ERROR|FAILURE|What went wrong|Expected|isn't|undefined|Undefined" "$1" | grep -v "^\s*$" | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            grep -E "\[E\]|error|Error|ERROR|FAILURE|What went wrong|Expected|Actual|isn't|undefined|Undefined" "$1" | grep -v "^\s*$" | head -40 | while IFS= read -r l; do echo "::error::$l"; done
           }
           flutter pub get 2>&1 | tee pub.log || { report pub.log; exit 1; }
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log || { report analyze.log; exit 1; }
@@ -51,11 +51,18 @@ jobs:
           grep -E "overflowed|Exception|Error:|error:" shots.log | sort | uniq | head -25 | while IFS= read -r l; do echo "::warning::$l"; done
           cd test/screenshots && zip -qr ../../screenshots.zip goldens || true
 
+      - name: Publish screenshots
+        if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: shots-${{ github.run_number }}
+          name: Screenshots ${{ github.run_number }}
+          prerelease: true
+          files: screenshots.zip
+
       - name: Publish APK as a release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Mihnivo build ${{ github.run_number }}
-          files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            screenshots.zip
+          files: build/app/outputs/flutter-apk/app-release.apk
