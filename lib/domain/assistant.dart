@@ -140,8 +140,20 @@ List<Insight> buildInsights(AssistantInput a) {
       }
     }
 
+    // هل سجل حضور الشهر الماضي مكتمل بما يكفي للمقارنة؟ (نصف أيام الجدول على الأقل)
+    final lm0 = DateTime(now.year, now.month - 1);
+    final attendedLast = {
+      for (final r in a.records)
+        if (r.checkIn.year == lm0.year && r.checkIn.month == lm0.month) dateOnly(r.checkIn),
+    }.length;
+    var scheduledLast = 0;
+    for (var d = lm0; d.isBefore(DateTime(now.year, now.month)); d = d.add(const Duration(days: 1))) {
+      if (instanceOn(p, d) != null && !isOff(d)) scheduledLast++;
+    }
+    final lastComplete = scheduledLast > 0 && attendedLast >= scheduledLast / 2;
+
     // 5) العمل الإضافي هذا الشهر مقارنة بالشهر الماضي (حتى نفس اليوم من الشهر)
-    if (a.records.isNotEmpty) {
+    if (a.records.isNotEmpty && lastComplete) {
       final thisStart = DateTime(now.year, now.month);
       final lastStart = DateTime(now.year, now.month - 1);
       final otNow = overtimeIn(p, a.records, thisStart, now);
@@ -177,8 +189,7 @@ List<Insight> buildInsights(AssistantInput a) {
     if (a.workCost.items.isNotEmpty || a.workCost.entries.isNotEmpty) {
       final mNow = workCostForMonth(a.workCost, workInMonth(p, a.records, now.year, now.month, now), 0, now.year, now.month);
       final lm = DateTime(now.year, now.month - 1);
-      final hadLast = a.records.any((r) => r.checkIn.year == lm.year && r.checkIn.month == lm.month);
-      if (hadLast) {
+      if (lastComplete) {
         final mLast = workCostForMonth(a.workCost, workInMonth(p, a.records, lm.year, lm.month, now), 0, lm.year, lm.month);
         if (mLast.monthly > 0 && mNow.monthly > mLast.monthly * 1.15) {
           final pct = ((mNow.monthly / mLast.monthly - 1) * 100).round();

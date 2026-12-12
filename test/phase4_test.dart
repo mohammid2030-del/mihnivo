@@ -27,6 +27,7 @@ void main() {
         ev('يوم الجمعة', DateTime(2026, 1, 9, 10), const Duration(hours: 1)),
         ev('عطلة', DateTime(2026, 1, 6), Duration.zero, k: EventKind.vacation, allDay: true),
         ev('وقت حر', sun.add(const Duration(hours: 9)), const Duration(hours: 1), k: EventKind.free),
+        ev('مهمة', sun.add(const Duration(hours: 9)), const Duration(hours: 1), k: EventKind.task),
       ];
       final c = conflicts(fixed, events, sun, days: 14);
       expect(c.map((e) => e.event.id).toList(), ['في الدوام', 'عطلة']);
@@ -196,6 +197,26 @@ void main() {
       expect(keys, containsAll(['conflict', 'diff', 'contract']));
       // الأولوية: التعارض أولًا
       expect(keys.first, 'conflict');
+    });
+
+    test('لا مقارنة بالشهر الماضي إذا كان سجل حضوره ناقصًا', () {
+      // حضور كامل هذا الشهر بساعتين إضافيتين يوميًا، ويوم واحد فقط مسجل في الشهر الماضي
+      final recs = [
+        AttendanceRecord(id: 1, checkIn: DateTime(2025, 12, 1, 8), checkOut: DateTime(2025, 12, 1, 16)),
+        for (var d = 1; d <= 14; d++)
+          if (fixed.workdays.contains(DateTime(2026, 1, d).weekday))
+            AttendanceRecord(id: 10 + d, checkIn: DateTime(2026, 1, d, 8), checkOut: DateTime(2026, 1, d, 18)),
+      ];
+      final ins = buildInsights(AssistantInput(now: now, pattern: fixed, records: recs));
+      expect(ins.any((i) => i.key.startsWith('otup:')), isFalse);
+      // بعد استكمال سجل ديسمبر تظهر المقارنة
+      final full = [
+        for (var d = 1; d <= 31; d++)
+          if (fixed.workdays.contains(DateTime(2025, 12, d).weekday))
+            AttendanceRecord(id: 100 + d, checkIn: DateTime(2025, 12, d, 8), checkOut: DateTime(2025, 12, d, 16)),
+        ...recs.skip(1),
+      ];
+      expect(buildInsights(AssistantInput(now: now, pattern: fixed, records: full)).any((i) => i.key.startsWith('otup:')), isTrue);
     });
 
     test('أيام عمل متواصلة', () {

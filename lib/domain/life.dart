@@ -110,7 +110,8 @@ List<EventConflict> conflicts(WorkPattern p, List<PersonalEvent> events, DateTim
   final to = dateOnly(from).add(Duration(days: days));
   final out = <EventConflict>[];
   for (final e in events) {
-    if (e.done || e.kind == EventKind.free) continue;
+    // المهام والوقت الحر ليست التزامًا بوقت محدد فلا تُعد تعارضًا
+    if (e.done || e.kind == EventKind.free || e.kind == EventKind.task) continue;
     if (!e.spanEnd.isAfter(from) || !e.spanStart.isBefore(to)) continue;
     for (final s in shiftsBetween(p, e.spanStart, e.spanEnd)) {
       if (isOff?.call(s.day) ?? false) continue;

@@ -258,7 +258,7 @@ class _DayRow extends StatelessWidget {
                       Container(width: 8, height: 8, decoration: BoxDecoration(color: Color(e.kind.color), shape: BoxShape.circle)),
                       const SizedBox(width: 8),
                       Expanded(child: Text(e.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                      if (conflictIds.contains(e.id)) Icon(Icons.warning_amber_rounded, size: 16, color: p.red),
+                      if (conflictIds.contains(e.id) && shift != null && !onLeave) Icon(Icons.warning_amber_rounded, size: 16, color: p.red),
                       const SizedBox(width: 4),
                       Text(e.allDay ? 'طوال اليوم' : timeLabel(e.start), style: TextStyle(fontSize: 12, color: p.muted)),
                     ]),
