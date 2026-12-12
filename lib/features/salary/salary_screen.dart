@@ -240,7 +240,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             ),
             const SizedBox(height: 12),
             if (!widget.standalone) ...[
-              FeatureGrid(items: [featureById('planner'), featureById('markets')]),
+              FeatureGrid(items: [for (final id in const ['workcost', 'lab', 'planner', 'markets']) featureById(id)]),
               const SizedBox(height: 12),
             ],
             CardList(children: [

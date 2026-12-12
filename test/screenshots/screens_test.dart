@@ -12,11 +12,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mihnivo/core/theme.dart';
 import 'package:mihnivo/data/extra_models.dart';
 import 'package:mihnivo/data/models.dart';
+import 'package:mihnivo/domain/lab.dart';
 import 'package:mihnivo/domain/payroll.dart';
 import 'package:mihnivo/domain/ready.dart';
+import 'package:mihnivo/domain/work_cost.dart';
 import 'package:mihnivo/features/attendance/attendance_log_screen.dart';
 import 'package:mihnivo/features/home/home_customize_screen.dart';
 import 'package:mihnivo/features/hubs/life_hub.dart';
+import 'package:mihnivo/features/lab/career_screen.dart';
+import 'package:mihnivo/features/lab/lab_screen.dart';
+import 'package:mihnivo/features/lab/offers_screen.dart';
 import 'package:mihnivo/features/hubs/more_hub.dart';
 import 'package:mihnivo/features/live/live_screen.dart';
 import 'package:mihnivo/features/ready/ready_screen.dart';
@@ -34,6 +39,7 @@ import 'package:mihnivo/features/schedule/schedule_screen.dart';
 import 'package:mihnivo/features/settings/settings_screen.dart';
 import 'package:mihnivo/features/shell.dart';
 import 'package:mihnivo/features/vault/vault_screen.dart';
+import 'package:mihnivo/features/workcost/work_cost_screen.dart';
 import 'package:mihnivo/services/markets.dart';
 import 'package:mihnivo/services/notifications.dart';
 import 'package:mihnivo/state/providers.dart';
@@ -152,6 +158,47 @@ Future<void> loadFonts() async {
   }
 }
 
+class FakeWorkCost extends WorkCostNotifier {
+  @override
+  Future<WorkCostState> build() async => WorkCostState(
+        items: const [
+          RecurringCost('1', 'بنزين', CostCategory.fuel, 28, CostFrequency.perWorkDay),
+          RecurringCost('2', 'قهوة الصباح', CostCategory.coffee, 14, CostFrequency.perWorkDay),
+          RecurringCost('3', 'غداء', CostCategory.meals, 120, CostFrequency.perWeek),
+          RecurringCost('4', 'موقف الشركة', CostCategory.parking, 150, CostFrequency.perMonth),
+          RecurringCost('5', 'زي العمل', CostCategory.clothes, 900, CostFrequency.perYear),
+        ],
+        entries: [CostEntry('6', fixedNow.subtract(const Duration(days: 3)), CostCategory.other, 85, 'غسيل السيارة')],
+        commuteMinutes: 70,
+      );
+  @override
+  Future<void> save(WorkCostState v) async => state = AsyncData(v);
+}
+
+class FakeLab extends LabNotifier {
+  @override
+  Future<LabState> build() async => const LabState(
+        scenarios: [
+          CareerScenario(name: 'المسار الحالي', basic: 9000, allowances: 3000, raisePct: 3, promotionEvery: 4, promotionPct: 10),
+          CareerScenario(name: 'تخصص جديد', basic: 9000, allowances: 3000, raisePct: 5, promotionEvery: 3, promotionPct: 15),
+        ],
+        offers: [
+          JobOffer('وظيفتي الحالية', {
+            Criterion.basic: 9000, Criterion.allowances: 3000, Criterion.weeklyHours: 48, Criterion.workDays: 6,
+            Criterion.leaveDays: 21, Criterion.medical: 1, Criterion.commute: 600, Criterion.distance: 35,
+            Criterion.growth: 2, Criterion.balance: 2,
+          }),
+          JobOffer('عرض شركة الطاقة', {
+            Criterion.basic: 10500, Criterion.allowances: 2500, Criterion.bonus: 12000, Criterion.weeklyHours: 40,
+            Criterion.workDays: 5, Criterion.leaveDays: 30, Criterion.medical: 2, Criterion.commute: 400,
+            Criterion.distance: 15, Criterion.growth: 4, Criterion.balance: 4,
+          }),
+        ],
+      );
+  @override
+  Future<void> save(LabState v) async => state = AsyncData(v);
+}
+
 Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
       overrides: [
         profileProvider.overrideWith(FakeProfile.new),
@@ -169,6 +216,8 @@ Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
         sleepProvider.overrideWith(FakeSleep.new),
         readyProvider.overrideWith(FakeReady.new),
         uiProvider.overrideWith(FakeUi.new),
+        workCostProvider.overrideWith(FakeWorkCost.new),
+        labProvider.overrideWith(FakeLab.new),
         marketDataProvider.overrideWith((ref) async => MarketData(GoldPrice(455.20, fixedNow.subtract(const Duration(minutes: 5))), fixedNow)),
       ],
       child: MaterialApp(
@@ -210,6 +259,13 @@ void main() {
     '19_more_hub': (const Scaffold(body: MoreHub()), 1500),
     '20_home_customize': (const HomeCustomizeScreen(), 844),
     '21_home_hidden_money': (const Shell(), 1100),
+    '22_work_cost': (const WorkCostScreen(), 2300),
+    '23_lab': (const LabScreen(), 900),
+    '24_career': (const CareerScreen(), 1500),
+    '25_offers': (const OffersScreen(), 1500),
+    '26_savings': (const SavingsScreen(), 1400),
+    '27_overtime': (const OvertimeScreen(), 1400),
+    '28_retirement': (const RetirementScreen(), 1500),
   };
 
   for (final dark in [true, false]) {

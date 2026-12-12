@@ -7,8 +7,10 @@ import '../data/cities.dart';
 import '../data/database.dart';
 import '../data/extra_models.dart';
 import '../data/models.dart';
+import '../domain/lab.dart';
 import '../domain/payroll.dart';
 import '../domain/ready.dart';
+import '../domain/work_cost.dart';
 
 /// قاعدة البيانات (تُفتح مرة واحدة).
 final databaseProvider = FutureProvider<AppDatabase>((ref) => AppDatabase.open());
@@ -71,6 +73,8 @@ class ProfileNotifier extends AsyncNotifier<Profile> {
     ref.invalidate(sleepProvider);
     ref.invalidate(readyProvider);
     ref.invalidate(uiProvider);
+    ref.invalidate(workCostProvider);
+    ref.invalidate(labProvider);
     state = const AsyncData(Profile(name: ''));
   }
 }
@@ -428,3 +432,33 @@ class VaultNotifier extends JsonNotifier<VaultIndex> {
 }
 
 final vaultProvider = AsyncNotifierProvider<VaultNotifier, VaultIndex>(VaultNotifier.new);
+
+// ---------------- التكلفة الحقيقية للدوام ----------------
+
+class WorkCostNotifier extends JsonNotifier<WorkCostState> {
+  @override
+  String get key => 'work_cost';
+  @override
+  WorkCostState get empty => const WorkCostState();
+  @override
+  WorkCostState fromJson(Map<String, dynamic> j) => WorkCostState.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(WorkCostState v) => v.toJson();
+}
+
+final workCostProvider = AsyncNotifierProvider<WorkCostNotifier, WorkCostState>(WorkCostNotifier.new);
+
+// ---------------- مختبر مهنيفو ----------------
+
+class LabNotifier extends JsonNotifier<LabState> {
+  @override
+  String get key => 'lab';
+  @override
+  LabState get empty => const LabState();
+  @override
+  LabState fromJson(Map<String, dynamic> j) => LabState.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(LabState v) => v.toJson();
+}
+
+final labProvider = AsyncNotifierProvider<LabNotifier, LabState>(LabNotifier.new);

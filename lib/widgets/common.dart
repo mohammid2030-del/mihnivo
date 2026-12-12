@@ -274,7 +274,8 @@ class AppSwitch extends StatelessWidget {
 
 /// صف قائمة بسيط.
 class ListRow extends StatelessWidget {
-  const ListRow({super.key, required this.label, this.value, this.icon, this.onTap, this.trailing, this.color, this.last = false});
+  const ListRow({super.key, required this.label, this.value, this.icon, this.onTap, this.trailing, this.color, this.iconColor, this.last = false});
+  final Color? iconColor;
   final String label;
   final String? value;
   final IconData? icon;
@@ -293,7 +294,7 @@ class ListRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.divider))),
         child: Row(children: [
-          if (icon != null) ...[Icon(icon, size: 20, color: color ?? p.blueSoft), const SizedBox(width: 12)],
+          if (icon != null) ...[Icon(icon, size: 20, color: iconColor ?? color ?? p.blueSoft), const SizedBox(width: 12)],
           Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: color ?? p.text))),
           if (value != null) Text(value!, style: TextStyle(fontSize: 12, color: p.muted)),
           if (trailing != null) trailing!,

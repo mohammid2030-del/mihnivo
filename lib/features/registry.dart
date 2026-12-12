@@ -6,6 +6,7 @@ import '../state/providers.dart';
 import '../widgets/common.dart';
 import 'attendance/attendance_log_screen.dart';
 import 'journey/journey_screen.dart';
+import 'lab/lab_screen.dart';
 import 'leaves/leaves_screen.dart';
 import 'live/live_screen.dart';
 import 'markets/markets_screen.dart';
@@ -18,6 +19,7 @@ import 'schedule/schedule_screen.dart';
 import 'settings/settings_screen.dart';
 import 'sleep/sleep_screen.dart';
 import 'vault/vault_screen.dart';
+import 'workcost/work_cost_screen.dart';
 
 enum Hub { work, money, life, more }
 
@@ -51,6 +53,10 @@ final features = <Feature>[
       ['ميزانية', 'ادخار', 'فواتير', 'التزامات'], () => const PlannerScreen()),
   Feature('markets', 'الأسواق والمال', 'حالة الأسواق والذهب والادخار الآمن', Icons.show_chart, AppColors.amber, Hub.money,
       ['ذهب', 'أسهم', 'تداول', 'استثمار', 'صح'], () => const MarketsScreen()),
+  Feature('workcost', 'التكلفة الحقيقية للدوام', 'كم يكلّفك عملك وقيمة ساعتك الفعلية', Icons.local_gas_station_outlined, AppColors.amber,
+      Hub.money, ['وقود', 'مواصلات', 'مصاريف', 'قهوة', 'وجبات', 'مواقف', 'تكلفة', 'ساعة'], () => const WorkCostScreen()),
+  Feature('lab', 'مختبر مهنيفو', 'المستقبل الوظيفي، العروض، الادخار، الإضافي، التقاعد', Icons.science_outlined, AppColors.violet, Hub.money,
+      ['محاكاة', 'محاكي', 'ترقية', 'عرض وظيفي', 'ادخار', 'تقاعد', 'إضافي', 'lab'], () => const LabScreen()),
   Feature('ready', 'استعد لدوامك', 'متى تنام وتصحى وتطلع', Icons.alarm_outlined, AppColors.amber, Hub.life,
       ['استعداد', 'منبه', 'طريق', 'خروج'], () => const ReadyScreen()),
   Feature('sleep', 'النوم والمناوبات', 'مواعيد نوم تناسب جدولك وسجل نومك', Icons.bedtime_outlined, AppColors.violet, Hub.life,
