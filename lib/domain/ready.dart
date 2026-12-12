@@ -43,12 +43,13 @@ class ReadyConfig {
       );
 }
 
-enum ReadyStep { sleep, wake, breakfast, leave, arrive, shiftStart }
+enum ReadyStep { sleep, wake, prep, breakfast, leave, arrive, shiftStart }
 
 extension ReadyStepX on ReadyStep {
   String get label => switch (this) {
         ReadyStep.sleep => 'موعد النوم',
-        ReadyStep.wake => 'الاستيقاظ والاستعداد',
+        ReadyStep.wake => 'الاستيقاظ',
+        ReadyStep.prep => 'بدء الاستعداد',
         ReadyStep.breakfast => 'الإفطار',
         ReadyStep.leave => 'الخروج من المنزل',
         ReadyStep.arrive => 'الوصول المتوقع',
@@ -79,8 +80,21 @@ ReadyPlan readyPlan(ShiftInstance shift, ReadyConfig c, {ShiftInstance? previous
   final arrive = shift.start.subtract(Duration(minutes: c.buffer));
   final leave = arrive.subtract(Duration(minutes: c.commute));
   final breakfast = leave.subtract(Duration(minutes: c.breakfast));
-  final wake = breakfast.subtract(Duration(minutes: c.prep));
-  final sleep = wake.subtract(Duration(minutes: c.sleep));
+  final prep = breakfast.subtract(Duration(minutes: c.prep));
+  // الافتراضي: تصحى وقت بدء الاستعداد، وتنام قبله بمدة النوم.
+  var wake = prep;
+  var sleep = wake.subtract(Duration(minutes: c.sleep));
+  // للمناوبات النهارية والمسائية: إذا وقع النوم المحسوب في النهار (2 ص – 8 م)
+  // نقترح نومًا ليليًا طبيعيًا يبدأ 11 م وينتهي قبل موعد الاستعداد.
+  final isNight = shift.kind == ShiftKind.night || shift.start.hour >= 19 || shift.start.hour < 4;
+  if (!isNight && sleep.hour >= 2 && sleep.hour < 20) {
+    final nightStart = DateTime(prep.year, prep.month, prep.day).subtract(const Duration(hours: 1));
+    final nightEnd = nightStart.add(Duration(minutes: c.sleep));
+    if (!nightEnd.isAfter(prep)) {
+      sleep = nightStart;
+      wake = nightEnd;
+    }
+  }
   Duration? restBefore;
   var cut = false;
   if (previous != null) {
@@ -92,6 +106,7 @@ ReadyPlan readyPlan(ShiftInstance shift, ReadyConfig c, {ShiftInstance? previous
   return ReadyPlan(shift, {
     ReadyStep.sleep: sleep,
     ReadyStep.wake: wake,
+    ReadyStep.prep: prep,
     ReadyStep.breakfast: breakfast,
     ReadyStep.leave: leave,
     ReadyStep.arrive: arrive,

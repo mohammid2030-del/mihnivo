@@ -14,6 +14,7 @@ class ReadyScreen extends ConsumerWidget {
   static const _icons = {
     ReadyStep.sleep: Icons.bedtime_outlined,
     ReadyStep.wake: Icons.alarm,
+    ReadyStep.prep: Icons.checkroom_outlined,
     ReadyStep.breakfast: Icons.free_breakfast_outlined,
     ReadyStep.leave: Icons.directions_car_outlined,
     ReadyStep.arrive: Icons.location_on_outlined,

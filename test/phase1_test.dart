@@ -104,8 +104,29 @@ void main() {
       expect(plan.times[ReadyStep.arrive], DateTime(2026, 12, 12, 6, 50));
       expect(plan.times[ReadyStep.leave], DateTime(2026, 12, 12, 6, 20));
       expect(plan.times[ReadyStep.breakfast], DateTime(2026, 12, 12, 6));
+      expect(plan.times[ReadyStep.prep], DateTime(2026, 12, 12, 5, 30));
       expect(plan.times[ReadyStep.wake], DateTime(2026, 12, 12, 5, 30));
       expect(plan.times[ReadyStep.sleep], DateTime(2026, 12, 11, 22, 30));
+    });
+
+    test('المناوبة المسائية لا تقترح النوم في النهار', () {
+      final s = instanceOn(p8, DateTime(2026, 12, 13))!; // مسائي 3 م
+      final plan = readyPlan(s, const ReadyConfig());
+      expect(plan.times[ReadyStep.prep], DateTime(2026, 12, 13, 13, 30));
+      expect(plan.times[ReadyStep.sleep], DateTime(2026, 12, 12, 23));
+      expect(plan.times[ReadyStep.wake], DateTime(2026, 12, 13, 6));
+      // الترتيب الزمني محفوظ
+      final t = [for (final st in ReadyStep.values) plan.times[st]!];
+      for (var i = 1; i < t.length; i++) {
+        expect(t[i].isBefore(t[i - 1]), isFalse);
+      }
+    });
+
+    test('المناوبة الليلية يُقترح فيها نوم نهاري', () {
+      final s = instanceOn(p8, DateTime(2026, 12, 15))!; // ليلي 11 م
+      final plan = readyPlan(s, const ReadyConfig());
+      expect(plan.times[ReadyStep.prep], DateTime(2026, 12, 15, 21, 30));
+      expect(plan.times[ReadyStep.sleep], DateTime(2026, 12, 15, 14, 30));
     });
 
     test('تنبيه عندما لا يتسع النوم بعد المناوبة السابقة', () {
