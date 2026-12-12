@@ -116,7 +116,8 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('الصلاة القادمة', style: TextStyle(fontSize: 12, color: p.greenSoft)),
                       if (next == null)
-                        const Text('لا يتوفر جدول رسمي لهذا التاريخ بعد', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))
+                        Text(official == null ? 'لا يتوفر جدول رسمي بعد' : 'لا يتوفر جدول رسمي لهذا التاريخ بعد',
+                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))
                       else ...[
                         Text('${next.prayer.label} · ${timeLabel(next.time)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                         Text(
