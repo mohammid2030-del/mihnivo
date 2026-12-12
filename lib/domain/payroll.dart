@@ -78,17 +78,40 @@ class Payslip {
   double get net => gross + overtimePay - gosi - otherDeductions;
 }
 
-/// العمل الإضافي في فترة: ما بعد نهاية المناوبة + العمل في أيام الراحة.
+/// المناوبة المجدولة التي يخص هذا السجلَّ: المتداخلة معه زمنيًا، وإلا مناوبة نفس اليوم (تبديل مناوبة).
+ShiftInstance? shiftForRecord(WorkPattern p, AttendanceRecord r) {
+  final out = r.checkOut ?? r.checkIn.add(const Duration(minutes: 1));
+  final day = DateTime(r.checkIn.year, r.checkIn.month, r.checkIn.day);
+  ShiftInstance? best;
+  var bestOverlap = Duration.zero;
+  for (final d in [day.subtract(const Duration(days: 1)), day]) {
+    final s = instanceOn(p, d);
+    if (s == null) continue;
+    final start = r.checkIn.isAfter(s.start) ? r.checkIn : s.start;
+    final end = out.isBefore(s.end) ? out : s.end;
+    final overlap = end.difference(start);
+    if (overlap > bestOverlap) {
+      best = s;
+      bestOverlap = overlap;
+    }
+  }
+  return best ?? instanceOn(p, day);
+}
+
+/// العمل الإضافي في فترة:
+/// - يوم فيه مناوبة: ما زاد عن طول المناوبة.
+/// - يوم راحة: كل ساعات العمل.
 Duration overtimeIn(WorkPattern p, List<AttendanceRecord> records, DateTime from, DateTime to) {
   var total = Duration.zero;
   for (final r in records) {
     if (r.checkOut == null) continue;
     if (r.checkIn.isBefore(from) || !r.checkIn.isBefore(to)) continue;
-    final s = scheduledFor(p, r.checkIn);
+    final worked = r.checkOut!.difference(r.checkIn);
+    final s = shiftForRecord(p, r);
     if (s == null) {
-      total += r.checkOut!.difference(r.checkIn);
-    } else if (r.checkOut!.isAfter(s.end)) {
-      total += r.checkOut!.difference(s.end);
+      total += worked;
+    } else if (worked > s.length) {
+      total += worked - s.length;
     }
   }
   return total;

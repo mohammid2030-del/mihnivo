@@ -106,7 +106,11 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
     final segments = _yearly ? now.month / 12 : now.day / DateTime(now.year, now.month + 1, 0).day;
 
     final card = Container(
-      color: p.dark ? p.bgDeep : p.bg,
+      color: p.bg,
+      child: Stack(children: [
+        Positioned(top: -80, right: -100, child: Glow(color: AppColors.blue, size: 420)),
+        Positioned(bottom: -120, left: -160, child: Glow(color: AppColors.violet, size: 400)),
+        Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
@@ -200,11 +204,11 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
             ),
         ]),
       ]),
+        ),
+      ]),
     );
 
     return Stack(children: [
-      Positioned(top: -80, right: -100, child: Glow(color: AppColors.blue, size: 420)),
-      Positioned(bottom: 60, left: -160, child: Glow(color: AppColors.violet, size: 400)),
       SafeArea(
         bottom: false,
         child: ListView(

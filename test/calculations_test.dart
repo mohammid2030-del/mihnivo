@@ -21,8 +21,11 @@ void main() {
 
   group('العمل الإضافي', () {
     test('بعد نهاية المناوبة', () {
-      final r = [rec(1, DateTime(2026, 12, 11, 6, 55), DateTime(2026, 12, 11, 17))];
+      final r = [rec(1, DateTime(2026, 12, 11, 7), DateTime(2026, 12, 11, 17))];
       expect(overtimeIn(p8, r, DateTime(2026, 12), DateTime(2027)), const Duration(hours: 2));
+      // الحضور المبكر يُحسب ضمن الساعات: 6:30 إلى 15:30 = 9 ساعات ⇒ ساعة إضافية
+      final r2 = [rec(1, DateTime(2026, 12, 11, 6, 30), DateTime(2026, 12, 11, 15, 30))];
+      expect(overtimeIn(p8, r2, DateTime(2026, 12), DateTime(2027)), const Duration(hours: 1));
     });
 
     test('العمل في يوم راحة يُحسب كله إضافيًا', () {
@@ -31,7 +34,7 @@ void main() {
     });
 
     test('المناوبة الليلية تتجاوز منتصف الليل', () {
-      final r = [rec(1, DateTime(2026, 12, 15, 22, 58), DateTime(2026, 12, 16, 8, 30))];
+      final r = [rec(1, DateTime(2026, 12, 15, 23), DateTime(2026, 12, 16, 8, 30))];
       expect(overtimeIn(p8, r, DateTime(2026, 12), DateTime(2027)), const Duration(minutes: 90));
     });
 
@@ -41,6 +44,17 @@ void main() {
         rec(2, DateTime(2026, 12, 13, 15)),
       ];
       expect(overtimeIn(p8, r, DateTime(2026, 12), DateTime(2027)), Duration.zero);
+    });
+
+    test('تبديل مناوبة (صباحي مجدول وعمل مسائي) لا يُحسب كله إضافيًا', () {
+      final r = [rec(1, DateTime(2026, 12, 12, 15), DateTime(2026, 12, 12, 23))];
+      expect(overtimeIn(p8, r, DateTime(2026, 12), DateTime(2027)), Duration.zero);
+    });
+
+    test('مناوبة 12 ساعة: لا إضافي داخل الـ12', () {
+      final p12 = WorkPattern.rotating12h(DateTime(2026, 12, 11));
+      final r = [rec(1, DateTime(2026, 12, 11, 7), DateTime(2026, 12, 11, 19, 30))];
+      expect(overtimeIn(p12, r, DateTime(2026, 12), DateTime(2027)), const Duration(minutes: 30));
     });
 
     test('خارج الفترة لا يُحسب', () {
