@@ -11,6 +11,7 @@ import '../../services/geo_service.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
+import '../settings/privacy_screen.dart';
 
 LatLng _ll(GeoPoint p) => LatLng(p.lat, p.lng);
 GeoPoint _gp(LatLng p) => GeoPoint(p.latitude, p.longitude);
@@ -242,6 +243,14 @@ class _GeoAttendanceScreenState extends ConsumerState<GeoAttendanceScreen> with 
                 'ثم نتحقق من الحدود التي رسمتها. قد يتأخر التسجيل دقيقة أو دقيقتين حسب الجهاز ووضع توفير البطارية، '
                 'والوقت المسجّل هو وقت الوصول أو الخروج الفعلي. الخريطة من OpenStreetMap.',
                 style: TextStyle(fontSize: 11.5, color: p.muted, height: 1.7),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+                  icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                  label: const Text('سياسة الخصوصية'),
+                ),
               ),
             ],
           ],

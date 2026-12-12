@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../widgets/common.dart';
+import '../settings/privacy_screen.dart';
 import 'setup_screen.dart';
 
 class WelcomeScreen extends StatefulWidget {
@@ -106,6 +107,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 const SizedBox(width: 6),
                 Text('بدون حساب · بياناتك تبقى على جهازك', style: TextStyle(fontSize: 12, color: p.muted)),
               ]),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen())),
+                child: const Text('سياسة الخصوصية', style: TextStyle(fontSize: 12.5)),
+              ),
             ]),
           ),
         ),

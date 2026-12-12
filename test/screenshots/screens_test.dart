@@ -40,6 +40,7 @@ import 'package:mihnivo/features/journey/journey_screen.dart';
 import 'package:mihnivo/features/journey/cinematic_journey.dart';
 import 'package:mihnivo/features/leaves/leaves_screen.dart';
 import 'package:mihnivo/features/rights/rights_screen.dart';
+import 'package:mihnivo/features/settings/privacy_screen.dart';
 import 'package:mihnivo/features/share/share_cards.dart';
 import 'package:mihnivo/features/life/life_screen.dart';
 import 'package:mihnivo/features/markets/markets_screen.dart';
@@ -398,6 +399,7 @@ void main() {
     '39_share_prism': (const ShareStudioScreen(initial: CardKind.anniversary, initialStyle: CardStyle.prism, initialSize: CardSize.square), 1500),
     '40_journey_cinematic': (const CinematicJourney(), 844),
     '41_home_geo_away': (const Shell(), 900),
+    '42_privacy': (const PrivacyScreen(), 2600),
   };
 
   for (final dark in [true, false]) {

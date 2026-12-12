@@ -15,6 +15,7 @@ import '../../services/secure_files.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../home/home_customize_screen.dart';
+import 'privacy_screen.dart';
 import '../onboarding/setup_screen.dart';
 import '../paywall/paywall_screen.dart';
 import '../salary/salary_setup_screen.dart';
@@ -201,6 +202,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SectionLabel('الخصوصية والأمان'),
             CardList(children: [
+              ListRow(label: 'سياسة الخصوصية', icon: Icons.privacy_tip_outlined, onTap: () => _go(context, const PrivacyScreen())),
               ListRow(
                 label: 'القفل بالبصمة',
                 trailing: AppSwitch(label: 'القفل بالبصمة', value: prefs.bioLock, onChanged: (v) => _toggleBio(context, ref, prefs, v)),
