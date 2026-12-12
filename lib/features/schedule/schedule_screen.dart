@@ -179,7 +179,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       for (final o in occasionsOn(occ, d))
                         Text(o.title, style: TextStyle(fontSize: 11.5, color: Color(o.kind.color), fontWeight: FontWeight.w600)),
                       for (final e in eventsOn(evs, d))
-                        Text('◆ ${e.title}', style: const TextStyle(fontSize: 11.5, color: AppColors.violet, fontWeight: FontWeight.w600)),
+                        Text('• ${e.title}', style: const TextStyle(fontSize: 11.5, color: AppColors.violet, fontWeight: FontWeight.w600)),
                     ]),
                   ),
                 ]),
@@ -340,7 +340,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: () => showEventDetails(context, e),
-                          child: Text('◆ ${e.title} · ${e.hours?.label ?? e.kind.label}',
+                          child: Text('• ${e.title} · ${e.hours?.label ?? e.kind.label}',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.violet, decoration: TextDecoration.underline)),
                         ),
                       ],

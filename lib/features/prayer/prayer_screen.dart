@@ -87,7 +87,10 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('الصلاة والدوام', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                       Row(children: [
-                        Text('${city.name} · ${city.country == 'AE' ? 'زاوية 18.2° (تقريبي، قد يختلف دقائق عن تقويم الأوقاف)' : 'تقويم أم القرى'} · يُحسب على جهازك', style: TextStyle(fontSize: 11, color: p.muted)),
+                        Flexible(
+                          child: Text('${city.name} · ${city.country == 'AE' ? 'حساب تقريبي' : 'تقويم أم القرى'} · يُحسب على جهازك',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: p.muted)),
+                        ),
                         Icon(Icons.expand_more, size: 14, color: p.muted),
                       ]),
                     ]),
