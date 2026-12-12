@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/models.dart';
 import '../../domain/ready.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
