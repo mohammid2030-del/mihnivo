@@ -32,7 +32,10 @@ class GlassCard extends StatelessWidget {
         color: color ?? p.card,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: borderColor ?? p.border),
-        boxShadow: p.dark ? null : const [BoxShadow(color: Color(0x0D0E1A33), blurRadius: 18, offset: Offset(0, 6))],
+        // ظل خفيف فقط للبطاقات البيضاء في الوضع النهاري (لا ظل تحت البطاقات الملوّنة الشفافة)
+        boxShadow: p.dark || (color != null && color!.a < 1)
+            ? null
+            : const [BoxShadow(color: Color(0x0A0E1A33), blurRadius: 24, spreadRadius: -6, offset: Offset(0, 8))],
       ),
       child: child,
     );
