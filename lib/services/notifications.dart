@@ -126,9 +126,9 @@ class NotificationService {
     var count = 0;
     // تذكيرات المواعيد الشخصية والأهداف (معرّفات 5000–8999)
     var xid = 5000;
-    for (final (when, title, body) in extras) {
+    for (final (at, title, body) in extras) {
       if (xid >= liveId) break;
-      await _at(xid++, when, title, body);
+      await _at(xid++, at, title, body);
       count++;
     }
     if (ready.notify) {
