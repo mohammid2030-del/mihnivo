@@ -247,6 +247,7 @@ class Prefs {
   final List<String> homeHidden; // البطاقات المخفية
   final bool journalLock; // قفل اليوميات بالبصمة
   final int contractEndMs; // تاريخ انتهاء عقد العمل (0 = غير محدد)
+  final List<String> hiddenOccasions; // أنواع المناسبات المخفية من التقويم
   const Prefs({
     this.cityIndex = 0,
     this.notifyShift = true,
@@ -260,6 +261,7 @@ class Prefs {
     this.homeHidden = const [],
     this.journalLock = false,
     this.contractEndMs = 0,
+    this.hiddenOccasions = const [],
   });
 
   DateTime? get contractEnd => contractEndMs == 0 ? null : DateTime.fromMillisecondsSinceEpoch(contractEndMs);
@@ -284,6 +286,7 @@ class Prefs {
     List<String>? homeHidden,
     bool? journalLock,
     int? contractEndMs,
+    List<String>? hiddenOccasions,
   }) =>
       Prefs(
         cityIndex: cityIndex ?? this.cityIndex,
@@ -298,6 +301,7 @@ class Prefs {
         homeHidden: homeHidden ?? this.homeHidden,
         journalLock: journalLock ?? this.journalLock,
         contractEndMs: contractEndMs ?? this.contractEndMs,
+        hiddenOccasions: hiddenOccasions ?? this.hiddenOccasions,
       );
 
   Map<String, dynamic> toJson() => {
@@ -313,6 +317,7 @@ class Prefs {
         'hh': homeHidden,
         'jl': journalLock,
         'ce': contractEndMs,
+        'ho2': hiddenOccasions,
       };
 
   factory Prefs.fromJson(Map<String, dynamic> j) => Prefs(
@@ -328,6 +333,7 @@ class Prefs {
         homeHidden: (j['hh'] as List?)?.cast<String>() ?? const [],
         journalLock: j['jl'] as bool? ?? false,
         contractEndMs: (j['ce'] as num? ?? 0).toInt(),
+        hiddenOccasions: (j['ho2'] as List?)?.cast<String>() ?? const [],
       );
 
   /// يضمن ظهور أي بطاقة جديدة تُضاف في إصدارات لاحقة.

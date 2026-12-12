@@ -7,6 +7,7 @@ import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../domain/assistant.dart';
 import '../../domain/life.dart';
+import '../../domain/occasions.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
@@ -41,6 +42,9 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
     final conf = pattern == null ? const <EventConflict>[] : conflicts(pattern, events, now, days: _days, isOff: isOff);
     final conflictIds = {for (final c in conf) c.event.id};
     final slots = pattern == null ? const <FreeSlot>[] : freeSlots(pattern, events, now).take(4).toList();
+    final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
+    final occ = occasionsBetween(today, today.add(Duration(days: _days)),
+        kinds: {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k});
     final tasks = events.where((e) => e.kind == EventKind.task && !e.done && !e.spanEnd.isBefore(today)).toList();
 
     return Scaffold(
@@ -137,6 +141,7 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
                 onLeave: isOff(today.add(Duration(days: i))),
                 events: events.where((e) => e.coversDay(today.add(Duration(days: i))) && e.kind != EventKind.task).toList(),
                 conflictIds: conflictIds,
+                occasions: occasionsOn(occ, today.add(Duration(days: i))),
                 onTap: _edit,
                 onAdd: (d) => _edit(null, d.add(const Duration(hours: 17))),
               ),
@@ -185,9 +190,11 @@ class _DayRow extends StatelessWidget {
     required this.onLeave,
     required this.events,
     required this.conflictIds,
+    required this.occasions,
     required this.onTap,
     required this.onAdd,
   });
+  final List<Occasion> occasions;
   final DateTime day, today;
   final WorkPattern? pattern;
   final bool onLeave;
@@ -249,6 +256,17 @@ class _DayRow extends StatelessWidget {
                   ),
                 ),
               ]),
+              for (final o in occasions)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(children: [
+                    Icon(o.isHoliday ? Icons.celebration_outlined : Icons.event_available_outlined, size: 14, color: Color(o.kind.color)),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(o.title, style: TextStyle(fontSize: 12.5, color: Color(o.kind.color), fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ),
               for (final e in events)
                 InkWell(
                   onTap: () => onTap(e),

@@ -38,9 +38,21 @@ void main() {
           '"sources":{},"topics":[{"id":"x","title":"x","points":[{"text":"t","src":"missing"}]}]}'), throwsFormatException);
     });
 
-    test('العطلات: عدد أيام العيدين معلَّم بأنه غير متحقق منه', () {
+    test('العطلات: أيام العيدين واليوم الوطني والتأسيس من اللائحة الرسمية', () {
       final h = pack.topics.firstWhere((t) => t.id == 'holidays');
-      expect(h.points.any((p) => p.pending != null), isTrue);
+      expect(h.points.every((p) => p.pending == null), isTrue);
+      final all = h.points.map((p) => p.text).join(' ');
+      expect(all, contains('عيد الفطر 4 أيام'));
+      expect(all, contains('عيد الأضحى 4 أيام'));
+      expect(all, contains('23 سبتمبر'));
+      expect(all, contains('22 فبراير'));
+    });
+
+    test('أرقام المواد المعروضة فقط للنقاط المتحقق منها', () {
+      final refs = [for (final t in pack.topics) for (final p in t.points) if (p.ref.isNotEmpty) p.ref];
+      expect(refs.length, greaterThanOrEqualTo(25));
+      final wages = pack.topics.firstWhere((t) => t.id == 'wages');
+      expect(wages.points.every((p) => p.ref.isEmpty), isTrue); // أرقامها غير مؤكدة في المصدر
     });
   });
 

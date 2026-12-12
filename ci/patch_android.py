@@ -25,38 +25,16 @@ receivers = '''
 x = x.replace('</application>', receivers, 1)
 m.write_text(x, encoding='utf-8')
 
-# MainActivity: FlutterFragmentActivity (للبصمة) + قناة FLAG_SECURE لحماية المعاينة
+# MainActivity: FlutterFragmentActivity (للبصمة) + قناة FLAG_SECURE + ترميز الفيديو المحلي
+tmpl = pathlib.Path(__file__).parent / 'android'
 for act in pathlib.Path('android/app/src/main').rglob('MainActivity.*'):
     pkg = re.search(r'^package\s+([\w.]+)', act.read_text(encoding='utf-8'), re.M).group(1)
     kt = act.with_suffix('.kt')
     if act.suffix != '.kt':
         act.unlink()
-    kt.write_text(f'''package {pkg}
-
-import android.view.WindowManager
-import io.flutter.embedding.android.FlutterFragmentActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
-
-class MainActivity : FlutterFragmentActivity() {{
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mihnivo/secure").setMethodCallHandler {{ call, result ->
-            if (call.method == "setSecure") {{
-                val on = call.arguments as? Boolean ?: true
-                runOnUiThread {{
-                    if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }}
-                result.success(null)
-            }} else {{
-                result.notImplemented()
-            }}
-        }}
-    }}
-}}
-''', encoding='utf-8')
-    print(kt.read_text(encoding='utf-8'))
+    for name in ['MainActivity.kt', 'VideoEncoder.kt']:
+        (kt.parent / name).write_text((tmpl / name).read_text(encoding='utf-8').replace('__PKG__', pkg), encoding='utf-8')
+        print('wrote', kt.parent / name)
 
 kts = pathlib.Path('android/app/build.gradle.kts')
 groovy = pathlib.Path('android/app/build.gradle')

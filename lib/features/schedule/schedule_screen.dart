@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../domain/occasions.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
@@ -67,6 +68,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final sel = instanceOn(pattern, _selected);
     final selKind = kindOn(pattern, _selected);
     final onLeave = leaves?.isOnLeave(_selected) ?? false;
+    final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
+    final kinds = {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k};
+    final occ = occasionsBetween(_anchor.subtract(const Duration(days: 7)), DateTime(_anchor.year + (_view == 2 ? 1 : 0), _anchor.month + (_view == 2 ? 0 : 2)),
+        kinds: kinds);
+    final selOcc = occasionsOn(occ, _selected);
+    final periodEnd = switch (_view) {
+      0 => _anchor.add(const Duration(days: 7)),
+      1 => DateTime(_anchor.year, _anchor.month + 1),
+      _ => DateTime(_anchor.year + 1),
+    };
+    final periodOcc = occ.where((o) => !o.end.isBefore(_anchor) && o.start.isBefore(periodEnd)).toList();
 
     final usedKinds = <ShiftKind>{
       ...(pattern.type == PatternType.fixed ? [ShiftKind.work] : pattern.cycle),
@@ -78,10 +90,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       final isSel = day == _selected;
       final isToday = day == today;
       final leave = leaves?.isOnLeave(day) ?? false;
+      final dayOcc = occasionsOn(occ, day);
+      final holiday = isOfficialHoliday(occ, day);
       return Semantics(
         button: true,
         selected: isSel,
-        label: '${dayMonth(day)}، ${leave ? 'إجازة' : kind.label}',
+        label: '${dayMonth(day)}، ${leave ? 'إجازة' : kind.label}${dayOcc.isEmpty ? '' : '، ${dayOcc.map((o) => o.title).join('، ')}'}',
         child: InkWell(
           onTap: () => setState(() => _selected = day),
           borderRadius: BorderRadius.circular(12),
@@ -95,14 +109,25 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 color: isSel ? AppColors.blue : (isToday ? p.sub.withAlpha(153) : Colors.transparent),
               ),
             ),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('${day.day}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              Container(
-                width: 18,
-                height: 4,
-                decoration: BoxDecoration(color: leave ? AppColors.green : kind.color, borderRadius: BorderRadius.circular(2)),
+            child: Stack(children: [
+              Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${day.day}',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: holiday ? Color(OccasionKind.holiday.color) : null)),
+                  const SizedBox(height: 4),
+                  Container(
+                    width: 18,
+                    height: 4,
+                    decoration: BoxDecoration(color: leave ? AppColors.green : kind.color, borderRadius: BorderRadius.circular(2)),
+                  ),
+                ]),
               ),
+              if (dayOcc.isNotEmpty)
+                PositionedDirectional(
+                  top: 4,
+                  end: 4,
+                  child: Container(width: 6, height: 6, decoration: BoxDecoration(color: Color(dayOcc.first.kind.color), shape: BoxShape.circle)),
+                ),
             ]),
           ),
         ),
@@ -132,10 +157,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   const SizedBox(width: 10),
                   SizedBox(width: 90, child: Text('${weekdayName(d)} ${d.day}', style: TextStyle(fontWeight: d == today ? FontWeight.w700 : FontWeight.w500))),
                   Expanded(
-                    child: Text(
-                      leave ? 'إجازة' : (s == null ? 'راحة' : '${s.kind.label} · ${timeLabel(s.start)} – ${timeLabel(s.end)}'),
-                      style: TextStyle(fontSize: 13, color: p.sub),
-                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Text(
+                        leave ? 'إجازة' : (s == null ? 'راحة' : '${s.kind.label} · ${timeLabel(s.start)} – ${timeLabel(s.end)}'),
+                        style: TextStyle(fontSize: 13, color: p.sub),
+                      ),
+                      for (final o in occasionsOn(occ, d))
+                        Text(o.title, style: TextStyle(fontSize: 11.5, color: Color(o.kind.color), fontWeight: FontWeight.w600)),
+                    ]),
                   ),
                 ]),
               ),
@@ -262,6 +291,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             Wrap(spacing: 14, runSpacing: 6, children: [
               for (final k in usedKinds) _legend(context, k.color, k.label),
               _legend(context, AppColors.green, 'إجازة'),
+              _legend(context, Color(OccasionKind.holiday.color), 'مناسبة'),
             ]),
             const SizedBox(height: 12),
             GlassCard(
@@ -273,7 +303,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(fullDate(_selected) + (_selected == today ? ' · اليوم' : ''), style: TextStyle(fontSize: 12, color: p.muted)),
+                      Text('${fullDate(_selected)}${_selected == today ? ' · اليوم' : ''} · ${hijriLabel(_selected)}', style: TextStyle(fontSize: 12, color: p.muted)),
                       Text(onLeave ? 'إجازة' : (sel == null ? 'يوم راحة' : 'مناوبة ${sel.kind.label}'),
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                       Text(
@@ -282,6 +312,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                             : '${timeLabel(sel.start)} – ${timeLabel(sel.end)}${sel.end.day != sel.start.day ? ' (اليوم التالي)' : ''}',
                         style: TextStyle(fontSize: 13, color: p.sub),
                       ),
+                      for (final o in selOcc) ...[
+                        const SizedBox(height: 6),
+                        Text('${o.isHoliday ? '🎉 ' : ''}${o.title}${o.hijri ? ' (تقديري)' : ''}',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(o.kind.color))),
+                        if (o.note != null) Text(o.note!, style: TextStyle(fontSize: 11.5, color: p.muted, height: 1.5)),
+                      ],
                     ]),
                   ),
                   if (sel != null && !onLeave)
@@ -295,6 +331,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 ]),
               ),
             ),
+            const SizedBox(height: 12),
+            OccasionsCard(occasions: periodOcc, prefs: prefs, title: _view == 2 ? 'مناسبات ${_anchor.year}' : 'مناسبات $_title'),
             const SizedBox(height: 12),
             GlassCard(
               radius: 20,
@@ -335,4 +373,76 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         const SizedBox(width: 5),
         Text(label, style: TextStyle(fontSize: 12, color: context.pal.sub)),
       ]);
+}
+
+/// قائمة مناسبات الفترة مع تصفية الأنواع.
+class OccasionsCard extends ConsumerWidget {
+  const OccasionsCard({super.key, required this.occasions, required this.prefs, required this.title});
+  final List<Occasion> occasions;
+  final Prefs prefs;
+  final String title;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.pal;
+    return GlassCard(
+      radius: 20,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final k in OccasionKind.values)
+            FilterChip(
+              label: Text(k.label, style: const TextStyle(fontSize: 12)),
+              selected: !prefs.hiddenOccasions.contains(k.name),
+              selectedColor: Color(k.color).withAlpha(60),
+              visualDensity: VisualDensity.compact,
+              onSelected: (v) {
+                final h = {...prefs.hiddenOccasions};
+                v ? h.remove(k.name) : h.add(k.name);
+                ref.read(prefsProvider.notifier).save(prefs.copyWith(hiddenOccasions: h.toList()));
+              },
+            ),
+        ]),
+        const SizedBox(height: 8),
+        if (occasions.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('لا توجد مناسبات في هذه الفترة.', style: TextStyle(fontSize: 13, color: p.muted)),
+          ),
+        for (final o in occasions)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Container(
+                width: 46,
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(color: Color(o.kind.color).withAlpha(36), borderRadius: BorderRadius.circular(10)),
+                child: Column(children: [
+                  Text('${o.start.day}', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(o.kind.color))),
+                  Text(arabicMonths[o.start.month - 1], style: TextStyle(fontSize: 9.5, color: p.sub)),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(o.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                  Text(
+                    [
+                      o.kind.label,
+                      if (o.days > 1) '${o.days} ${o.days <= 10 ? 'أيام' : 'يومًا'} حتى ${dayMonth(o.end)}',
+                      if (o.hijri) 'تقديري حسب أم القرى',
+                    ].join(' · '),
+                    style: TextStyle(fontSize: 11.5, color: p.muted),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        const SizedBox(height: 4),
+        Text('التواريخ الهجرية محسوبة بتقويم أم القرى، والموعد النهائي للعيدين ورمضان يحدده الإعلان الرسمي.',
+            style: TextStyle(fontSize: 11, color: p.muted, height: 1.5)),
+      ]),
+    );
+  }
 }
