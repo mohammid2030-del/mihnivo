@@ -145,7 +145,7 @@ class PlannerScreen extends ConsumerWidget {
                       height: 14,
                       child: Row(children: [
                         for (final (_, v, c) in parts)
-                          if (v > 0) Expanded(flex: (v / net * 1000).round().clamp(1, 1000), child: Container(color: c)),
+                          if (v > 0 && net > 0) Expanded(flex: (v / net * 1000).round().clamp(1, 1000), child: Container(color: c)),
                       ]),
                     ),
                   ),

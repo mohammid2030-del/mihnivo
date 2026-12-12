@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// ألوان ثابتة لا تتغير بين الوضعين.
 class AppColors {
@@ -95,6 +94,7 @@ extension PaletteX on BuildContext {
 
 ThemeData buildTheme(Palette p) {
   final base = ThemeData(
+    fontFamily: 'IBMPlexSansArabic',
     brightness: p.dark ? Brightness.dark : Brightness.light,
     useMaterial3: true,
     scaffoldBackgroundColor: p.bg,
@@ -109,7 +109,7 @@ ThemeData buildTheme(Palette p) {
   );
   return base.copyWith(
     extensions: [p],
-    textTheme: GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(bodyColor: p.text, displayColor: p.text),
+    textTheme: base.textTheme.apply(bodyColor: p.text, displayColor: p.text, fontFamily: 'IBMPlexSansArabic'),
     appBarTheme: AppBarTheme(backgroundColor: Colors.transparent, elevation: 0, foregroundColor: p.text, scrolledUnderElevation: 0),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

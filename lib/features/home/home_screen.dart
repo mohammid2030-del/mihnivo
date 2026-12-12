@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../domain/leave_optimizer.dart';
 import '../../domain/payroll.dart';
@@ -12,6 +13,18 @@ import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../leaves/leaves_screen.dart';
 import '../settings/settings_screen.dart';
+
+// الاقتراحات تُحسب مرة لكل يوم/تغيير بدل كل ثانية.
+Object? _ideasKey;
+List<LeaveIdea> _ideas = const [];
+List<LeaveIdea> _cachedIdeas(WorkPattern p, DateTime now, LeavesState? leaves) {
+  final key = (p, dateOnly(now), leaves);
+  if (key != _ideasKey) {
+    _ideasKey = key;
+    _ideas = bestLeaveIdeas(p, now, alreadyOff: leaves?.isOnLeave, horizonDays: 60);
+  }
+  return _ideas;
+}
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key, required this.onOpenTab});
@@ -56,10 +69,10 @@ class HomeScreen extends ConsumerWidget {
 
     // الراتب
     final payday = salary == null ? null : nextPayday(now, salary.payday);
-    final prevPayday = payday == null ? null : DateTime(payday.year, payday.month - 1, payday.day);
-    final cycleProgress = payday == null
+    final prevPayday = salary == null ? null : previousPayday(now, salary.payday);
+    final cycleProgress = payday == null || prevPayday == null
         ? 0.0
-        : (daysBetween(prevPayday!, now) / daysBetween(prevPayday, payday).clamp(1, 62)).clamp(0.0, 1.0).toDouble();
+        : (daysBetween(prevPayday, now) / daysBetween(prevPayday, payday).clamp(1, 62)).clamp(0.0, 1.0).toDouble();
     var todayWorked = Duration.zero;
     for (final r in records) {
       if (dateOnly(r.checkIn) == dateOnly(now)) todayWorked += r.workedUntil(now);
@@ -78,7 +91,7 @@ class HomeScreen extends ConsumerWidget {
     final todayIdx = daysBetween(ws, now);
 
     // اقتراح ذكي
-    final ideas = bestLeaveIdeas(pattern, now, alreadyOff: leaves?.isOnLeave, horizonDays: 60);
+    final ideas = _cachedIdeas(pattern, now, leaves);
     final String tip;
     if (weekTotal > const Duration(hours: 48)) {
       tip = 'تجاوزت 48 ساعة هذا الأسبوع. خذ قسطًا كافيًا من الراحة.';

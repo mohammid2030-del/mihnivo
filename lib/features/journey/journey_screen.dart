@@ -66,13 +66,19 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
 
     final total = inPeriod.fold(Duration.zero, (a, r) => a + r.workedUntil(now));
     final workDays = inPeriod.map((r) => dateOnly(r.checkIn)).toSet().length;
-    final elapsed = daysBetween(from, now) + 1;
+    // الأيام تُحسب من بداية الفترة أو من أول استخدام لمهنيفو (أيهما أحدث)
+    DateTime? firstUse;
+    for (final r in records) {
+      if (firstUse == null || r.checkIn.isBefore(firstUse)) firstUse = r.checkIn;
+    }
+    final countFrom = firstUse == null || dateOnly(firstUse).isBefore(from) ? from : dateOnly(firstUse);
+    final elapsed = records.isEmpty ? 0 : daysBetween(countFrom, now) + 1;
     final restDays = (elapsed - workDays).clamp(0, 400);
     final ot = overtimeIn(pattern, records, from, to);
     final leaveDays = (leaves?.leaves ?? const [])
         .where((l) => l.days > 0 && !l.start.isBefore(from) && l.start.isBefore(to))
         .fold(0, (a, l) => a + l.days);
-    final scheduled = scheduledBetween(pattern, from, to);
+    final scheduled = scheduledBetween(pattern, countFrom, to);
     final commitment = scheduled.inMinutes == 0 ? 0 : (total.inMinutes / scheduled.inMinutes * 100).clamp(0, 100).round();
 
     // الأوسمة

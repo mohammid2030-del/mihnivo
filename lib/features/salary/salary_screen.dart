@@ -13,10 +13,11 @@ import 'salary_setup_screen.dart';
 
 String monthKey(DateTime d) => '${d.year}-${two(d.month)}';
 
-/// صافي شهر معيّن: المستلم إن سُجّل، وإلا المتوقع من الحضور.
-double netForMonth(SalaryState s, WorkPattern p, List<AttendanceRecord> recs, DateTime month) {
+/// صافي شهر معيّن: المستلم إن سُجّل، والمتوقع للشهر الحالي، ولا شيء للأشهر بدون بيانات.
+double? netForMonth(SalaryState s, WorkPattern p, List<AttendanceRecord> recs, DateTime month, DateTime now) {
   final rec = s.received[monthKey(month)];
   if (rec != null) return rec;
+  if (month.year != now.year || month.month != now.month) return null;
   final ot = overtimeIn(p, recs, DateTime(month.year, month.month), DateTime(month.year, month.month + 1));
   return payslip(s.config!, ot).net;
 }
@@ -102,10 +103,12 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
 
     // آخر 6 أشهر
     final months = [for (var i = 5; i >= 0; i--) DateTime(now.year, now.month - i)];
-    final values = [for (final m in months) netForMonth(salary, pattern, records, m)];
-    final maxV = values.fold<double>(1, (a, b) => b > a ? b : a);
-    final minV = values.fold<double>(maxV, (a, b) => b < a ? b : a);
-    final growth = values.first == 0 ? 0.0 : (values.last - values.first) / values.first * 100;
+    final values = [for (final m in months) netForMonth(salary, pattern, records, m, now)];
+    final known = values.whereType<double>().toList();
+    final maxV = known.fold<double>(1, (a, b) => b > a ? b : a);
+    final minV = known.fold<double>(maxV, (a, b) => b < a ? b : a);
+    final firstKnown = values.indexWhere((v) => v != null);
+    final growth = known.length < 2 || known.first == 0 ? null : (known.last - known.first) / known.first * 100;
 
     final (chipText, chipColor) = lastDiff == null
         ? ('سجّل مسير ${arabicMonths[lastMonth.month - 1]}', p.sub)
@@ -195,8 +198,12 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
               child: Column(children: [
                 Row(children: [
                   const Expanded(child: Text('آخر 6 أشهر', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                  Text('${growth >= 0 ? '+' : ''}${growth.toStringAsFixed(1)}% منذ ${arabicMonths[months.first.month - 1]}',
-                      style: TextStyle(fontSize: 12, color: growth >= 0 ? p.greenSoft : p.red)),
+                  Text(
+                    growth == null
+                        ? 'سجّل مسيراتك لتظهر المقارنة'
+                        : '${growth >= 0 ? '+' : ''}${growth.toStringAsFixed(1)}% منذ ${arabicMonths[months[firstKnown].month - 1]}',
+                    style: TextStyle(fontSize: 12, color: growth == null ? p.muted : (growth >= 0 ? p.greenSoft : p.red)),
+                  ),
                 ]),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -205,13 +212,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                     for (var i = 0; i < 6; i++)
                       Expanded(
                         child: Tooltip(
-                          message: '${arabicMonths[months[i].month - 1]}: ${_m(values[i])}',
+                          message: '${arabicMonths[months[i].month - 1]}: ${values[i] == null ? 'لا بيانات' : _m(values[i]!)}',
                           child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                             Container(
                               width: 30,
-                              height: maxV == minV ? 50 : 20 + (values[i] - minV) / (maxV - minV) * 50,
+                              height: values[i] == null ? 6 : (maxV == minV ? 50 : 20 + (values[i]! - minV) / (maxV - minV) * 50),
                               decoration: BoxDecoration(
-                                color: i == 5 ? AppColors.blue : p.barIdle,
+                                color: values[i] == null ? p.track : (i == 5 ? AppColors.blue : p.barIdle),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                             ),

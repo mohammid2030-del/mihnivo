@@ -38,15 +38,24 @@ jobs:
           }
           flutter pub get 2>&1 | tee pub.log || { report pub.log; exit 1; }
           flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log || { report analyze.log; exit 1; }
-          flutter test 2>&1 | tee test.log || { report test.log; exit 1; }
+          flutter test --exclude-tags screenshots 2>&1 | tee test.log || { report test.log; exit 1; }
           flutter build apk --release 2>&1 | tee build.log || {
             grep -A 14 "What went wrong" build.log | head -45 | while IFS= read -r l; do echo "::error::$l"; done
             grep -E "^e: |error:" build.log | head -15 | while IFS= read -r l; do echo "::error::$l"; done
             exit 1; }
+
+      - name: Screenshots
+        if: always()
+        run: |
+          flutter test --update-goldens --tags screenshots 2>&1 | tee shots.log | tail -60 || true
+          grep -E "overflowed|Exception|Error:|error:" shots.log | sort | uniq | head -25 | while IFS= read -r l; do echo "::warning::$l"; done
+          cd test/screenshots && zip -qr ../../screenshots.zip goldens || true
 
       - name: Publish APK as a release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: Mihnivo build ${{ github.run_number }}
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+            screenshots.zip

@@ -1,0 +1,194 @@
+@Tags(['screenshots'])
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mihnivo/core/theme.dart';
+import 'package:mihnivo/data/extra_models.dart';
+import 'package:mihnivo/data/models.dart';
+import 'package:mihnivo/domain/payroll.dart';
+import 'package:mihnivo/features/journey/journey_screen.dart';
+import 'package:mihnivo/features/leaves/leaves_screen.dart';
+import 'package:mihnivo/features/markets/markets_screen.dart';
+import 'package:mihnivo/features/onboarding/setup_screen.dart';
+import 'package:mihnivo/features/onboarding/welcome_screen.dart';
+import 'package:mihnivo/features/paywall/paywall_screen.dart';
+import 'package:mihnivo/features/planner/planner_screen.dart';
+import 'package:mihnivo/features/prayer/prayer_screen.dart';
+import 'package:mihnivo/features/salary/salary_screen.dart';
+import 'package:mihnivo/features/schedule/schedule_screen.dart';
+import 'package:mihnivo/features/settings/settings_screen.dart';
+import 'package:mihnivo/features/shell.dart';
+import 'package:mihnivo/features/vault/vault_screen.dart';
+import 'package:mihnivo/services/markets.dart';
+import 'package:mihnivo/services/notifications.dart';
+import 'package:mihnivo/state/providers.dart';
+
+// ---------- بيانات تجريبية ثابتة للتصوير ----------
+
+final today = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+final fixedNow = today.add(const Duration(hours: 12, minutes: 45, seconds: 24));
+final pattern = WorkPattern.rotating8h(today.subtract(const Duration(days: 1))); // اليوم ثاني صباحي
+
+List<AttendanceRecord> fakeAttendance() {
+  final out = <AttendanceRecord>[];
+  var id = 1;
+  for (var i = 12; i >= 1; i--) {
+    final d = today.subtract(Duration(days: i));
+    final idx = ((i % 8) + 8) % 8;
+    if (idx == 0 || idx == 7) continue;
+    final start = d.add(const Duration(hours: 6, minutes: 55));
+    out.add(AttendanceRecord(id: id++, checkIn: start, checkOut: start.add(Duration(hours: i % 3 == 0 ? 10 : 8, minutes: 5))));
+  }
+  out.add(AttendanceRecord(id: id, checkIn: today.add(const Duration(hours: 6, minutes: 56))));
+  return out.reversed.toList();
+}
+
+class FakeProfile extends ProfileNotifier {
+  @override
+  Future<Profile> build() async => Profile(name: 'محمد', pattern: pattern);
+}
+
+class FakeAttendance extends AttendanceNotifier {
+  @override
+  Future<List<AttendanceRecord>> build() async => fakeAttendance();
+}
+
+class FakePrefs extends PrefsNotifier {
+  FakePrefs(this.v);
+  final Prefs v;
+  @override
+  Future<Prefs> build() async => v;
+}
+
+class FakeSalary extends SalaryNotifier {
+  @override
+  Future<SalaryState> build() async {
+    final last = DateTime(today.year, today.month - 1);
+    return SalaryState(
+      const SalaryConfig(basic: 11000, housing: 2750, transport: 1100, gosiMode: 1, payday: 27),
+      {
+        '${last.year}-${last.month.toString().padLeft(2, '0')}': 13409.38,
+        '${DateTime(today.year, today.month - 2).year}-${DateTime(today.year, today.month - 2).month.toString().padLeft(2, '0')}': 13509.0,
+      },
+    );
+  }
+}
+
+class FakeLeaves extends LeavesNotifier {
+  @override
+  Future<LeavesState> build() async => LeavesState(annualEntitlement: 30, leaves: [
+        Leave(id: 1, type: LeaveType.annual, start: DateTime(today.year, 2, 3), days: 9),
+        Leave(id: 2, type: LeaveType.sick, start: DateTime(today.year, 5, 11), days: 3),
+        Leave(id: 3, type: LeaveType.permission, start: DateTime(today.year, 6, 2), hours: 2),
+        Leave(id: 4, type: LeaveType.annual, start: today.add(const Duration(days: 10)), days: 3),
+      ]);
+}
+
+class FakePlanner extends PlannerNotifier {
+  @override
+  Future<PlannerState> build() async => const PlannerState(
+        commitments: [Commitment('إيجار', 3500, 1), Commitment('قسط السيارة', 1800, 5), Commitment('فاتورة الكهرباء', 650, 25)],
+        monthlyExpenses: 3500,
+        savingsPct: 20,
+        emergencyGoal: 30000,
+        emergencySaved: 18600,
+      );
+}
+
+class FakeVault extends VaultNotifier {
+  @override
+  Future<VaultIndex> build() async => const VaultIndex([]);
+}
+
+Future<void> loadFonts() async {
+  final plex = FontLoader('IBMPlexSansArabic');
+  for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    final bytes = File('assets/fonts/IBMPlexSansArabic-$w.ttf').readAsBytesSync();
+    plex.addFont(Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
+  }
+  await plex.load();
+  final root = Platform.environment['FLUTTER_ROOT'] ?? '';
+  final icons = File('$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  if (icons.existsSync()) {
+    final l = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.view(Uint8List.fromList(icons.readAsBytesSync()).buffer)));
+    await l.load();
+  }
+}
+
+Widget app(Widget home, {required bool dark}) => ProviderScope(
+      overrides: [
+        profileProvider.overrideWith(FakeProfile.new),
+        attendanceProvider.overrideWith(FakeAttendance.new),
+        prefsProvider.overrideWith(() => FakePrefs(Prefs(themeMode: dark ? 0 : 1))),
+        salaryProvider.overrideWith(FakeSalary.new),
+        leavesProvider.overrideWith(FakeLeaves.new),
+        plannerProvider.overrideWith(FakePlanner.new),
+        vaultProvider.overrideWith(FakeVault.new),
+        clockProvider.overrideWith((ref) => Stream.value(fixedNow)),
+        notificationSyncProvider.overrideWith((ref) async => 0),
+        marketDataProvider.overrideWith((ref) async => MarketData({
+              'TASI': const Quote(11482.30, 0.84),
+              'DFM': const Quote(5912.4, -0.32),
+              'ADX': null,
+              'QSE': const Quote(10940.1, 0.12),
+              'NYSE': const Quote(6410.55, 0.41),
+            }, 455.20, fixedNow)),
+      ],
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(dark ? Palette.darkPalette : Palette.lightPalette),
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: home,
+      ),
+    );
+
+void main() {
+  setUpAll(loadFonts);
+
+  final screens = <String, (Widget, double)>{
+    '01_home': (const Shell(), 844),
+    '02_schedule': (const ScheduleScreen(), 900),
+    '03_salary': (const SalaryScreen(), 1150),
+    '04_journey': (const JourneyScreen(), 900),
+    '05_welcome': (const WelcomeScreen(), 844),
+    '06_setup': (const SetupScreen(), 844),
+    '07_leaves': (const LeavesScreen(), 1250),
+    '08_vault': (const VaultScreen(), 844),
+    '09_markets': (const MarketsScreen(), 1500),
+    '10_prayer': (const PrayerScreen(), 1000),
+    '11_planner': (const PlannerScreen(), 900),
+    '12_settings': (const SettingsScreen(), 1500),
+    '13_paywall': (const PaywallScreen(), 900),
+  };
+
+  for (final dark in [true, false]) {
+    for (final e in screens.entries) {
+      final name = '${e.key}_${dark ? 'dark' : 'light'}';
+      testWidgets(name, (tester) async {
+        tester.view.physicalSize = Size(390 * 2, e.value.$2 * 2);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(app(e.value.$1, dark: dark));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$name.png'));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+      });
+    }
+  }
+}

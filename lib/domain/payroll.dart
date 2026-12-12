@@ -99,16 +99,24 @@ Payslip payslip(SalaryConfig c, Duration overtime) {
   return Payslip(c.gross, overtime, hours * c.overtimeHourly, c.gosi, c.otherDeductions);
 }
 
-/// موعد الراتب القادم (إذا كان يوم الصرف أكبر من أيام الشهر يُصرف آخر يوم).
-DateTime nextPayday(DateTime now, int payday) {
-  DateTime inMonth(int y, int m) {
-    final last = DateTime(y, m + 1, 0).day;
-    return DateTime(y, m, payday > last ? last : payday);
-  }
+/// يوم الصرف في شهر معيّن (إذا كان أكبر من أيام الشهر يُصرف آخر يوم).
+DateTime paydayInMonth(int year, int month, int payday) {
+  final first = DateTime(year, month);
+  final last = DateTime(first.year, first.month + 1, 0).day;
+  return DateTime(first.year, first.month, payday > last ? last : payday);
+}
 
+/// موعد الراتب القادم (اليوم نفسه إن كان يوم الصرف).
+DateTime nextPayday(DateTime now, int payday) {
   final today = DateTime(now.year, now.month, now.day);
-  final thisMonth = inMonth(now.year, now.month);
-  return thisMonth.isBefore(today) ? inMonth(now.year, now.month + 1) : thisMonth;
+  final thisMonth = paydayInMonth(now.year, now.month, payday);
+  return thisMonth.isBefore(today) ? paydayInMonth(now.year, now.month + 1, payday) : thisMonth;
+}
+
+/// آخر راتب نزل قبل اليوم.
+DateTime previousPayday(DateTime now, int payday) {
+  final next = nextPayday(now, payday);
+  return paydayInMonth(next.year, next.month - 1, payday);
 }
 
 String money(double v) {
