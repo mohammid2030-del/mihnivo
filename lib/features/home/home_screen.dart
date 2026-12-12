@@ -250,8 +250,10 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('المناوبة القادمة', style: TextStyle(fontSize: 12, color: p.muted)),
-                      Text('${weekdayName(next.start)} · ${next.kind.label} ${timeLabel(next.start)} – ${timeLabel(next.end)}',
+                      Text('المناوبة القادمة · ${weekdayName(next.start)}', style: TextStyle(fontSize: 12, color: p.muted)),
+                      Text('${next.kind.label} ${timeLabel(next.start)} – ${timeLabel(next.end)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                     ]),
                   ),
@@ -270,7 +272,7 @@ class HomeScreen extends ConsumerWidget {
               child: Column(children: [
                 Row(children: [
                   const Expanded(child: Text('ساعات هذا الأسبوع', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                  Text('${hoursLabel(weekTotal)} / ${hoursLabel(weekScheduled)} س', style: TextStyle(fontSize: 12, color: p.muted)),
+                  Text('${hoursLabel(weekTotal)} من ${hoursLabel(weekScheduled)} ساعة', style: TextStyle(fontSize: 12, color: p.muted)),
                 ]),
                 const SizedBox(height: 12),
                 SizedBox(

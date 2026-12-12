@@ -20,7 +20,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
 
   static const _tips = [
     ('صندوق الطوارئ أولًا', 'ادّخر ما يغطي 3 إلى 6 أشهر من مصاريفك في حساب سهل السحب قبل أي استثمار.', 'مبدأ أساسي في التخطيط المالي'),
-    ('صكوك «صح» الحكومية', 'ادخار حكومي متوافق مع الشريعة بعائد ثابت معروف مسبقًا، يبدأ من 1,000 ريال. عائد إصدار ديسمبر 2026: 5.70%.', 'وزارة المالية · المركز الوطني لإدارة الدين'),
+    ('صكوك «صح» الحكومية', 'ادخار حكومي متوافق مع الشريعة بعائد ثابت معروف مسبقًا، يبدأ من 1,000 ريال، وبلغ عائد إصدار ديسمبر 2026 نسبة 5.70% سنويًا.', 'وزارة المالية · المركز الوطني لإدارة الدين'),
     ('صناديق أسواق النقد والمرابحة', 'مخاطرها منخفضة وسيولتها عالية، ومناسبة للمبالغ التي تحتاجها خلال سنة أو سنتين.', 'متوفرة لدى شركات الاستثمار المرخّصة'),
     ('قاعدة 50/30/20', 'نصف راتبك للاحتياجات، و30% للرغبات، و20% للادخار والاستثمار. مخطط الراتب في مهنيفو يحسبها لك.', 'قاعدة ميزانية شائعة'),
   ];
@@ -86,9 +86,13 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
                             ),
                             if (q != null)
-                              Text('${q.changePct >= 0 ? '▲' : '▼'} ${q.changePct.abs().toStringAsFixed(2)}%',
-                                  textDirection: TextDirection.ltr,
-                                  style: TextStyle(fontSize: 10, color: q.changePct >= 0 ? p.greenSoft : p.red)),
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(q.changePct >= 0 ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                                    size: 16, color: q.changePct >= 0 ? p.greenSoft : p.red),
+                                Text('${q.changePct.abs().toStringAsFixed(2)}%',
+                                    textDirection: TextDirection.ltr,
+                                    style: TextStyle(fontSize: 10, color: q.changePct >= 0 ? p.greenSoft : p.red)),
+                              ]),
                             const SizedBox(height: 2),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),

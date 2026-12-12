@@ -92,6 +92,8 @@ extension PaletteX on BuildContext {
   Palette get pal => Theme.of(this).extension<Palette>()!;
 }
 
+const kFont = 'IBMPlexSansArabic';
+
 ThemeData buildTheme(Palette p) {
   final base = ThemeData(
     fontFamily: 'IBMPlexSansArabic',
@@ -117,7 +119,7 @@ ThemeData buildTheme(Palette p) {
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: kFont),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -126,6 +128,18 @@ ThemeData buildTheme(Palette p) {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.border)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.border)),
     ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w600)),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        textStyle: const TextStyle(fontFamily: kFont, fontWeight: FontWeight.w600),
+        side: BorderSide(color: p.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
+    snackBarTheme: const SnackBarThemeData(contentTextStyle: TextStyle(fontFamily: kFont, color: Colors.white)),
+    tooltipTheme: const TooltipThemeData(textStyle: TextStyle(fontFamily: kFont, color: Colors.white, fontSize: 12)),
     dialogTheme: DialogThemeData(backgroundColor: p.dark ? const Color(0xFF14203A) : Colors.white),
     bottomSheetTheme: BottomSheetThemeData(backgroundColor: p.dark ? const Color(0xFF111C33) : Colors.white),
   );

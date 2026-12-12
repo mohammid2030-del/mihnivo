@@ -160,9 +160,9 @@ void main() {
 
   final screens = <String, (Widget, double)>{
     '01_home': (const Shell(), 844),
-    '02_schedule': (const ScheduleScreen(), 900),
-    '03_salary': (const SalaryScreen(), 1150),
-    '04_journey': (const JourneyScreen(), 900),
+    '02_schedule': (const Scaffold(body: ScheduleScreen()), 1000),
+    '03_salary': (const Scaffold(body: SalaryScreen()), 1250),
+    '04_journey': (const Scaffold(body: JourneyScreen()), 1000),
     '05_welcome': (const WelcomeScreen(), 844),
     '06_setup': (const SetupScreen(), 844),
     '07_leaves': (const LeavesScreen(), 1250),

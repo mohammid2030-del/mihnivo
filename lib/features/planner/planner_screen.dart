@@ -225,7 +225,7 @@ class PlannerScreen extends ConsumerWidget {
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${alert.name} يستحق يوم ${alert.dueDay}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        Text('قبل نزول الراتب بـ $alertGap ${alertGap == 1 ? 'يوم' : 'أيام'}، تأكد من رصيدك',
+                        Text('قبل نزول الراتب ${alertGap == 1 ? 'بيوم' : alertGap == 2 ? 'بيومين' : 'بـ $alertGap أيام'}، تأكد من رصيدك',
                             style: TextStyle(fontSize: 12, color: p.amberSoft)),
                       ]),
                     ),

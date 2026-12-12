@@ -71,7 +71,8 @@ class _PaywallScreenState extends State<PaywallScreen> {
             children: [
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: IconButton.filledTonal(
+                child: IconButton.filled(
+                  style: IconButton.styleFrom(backgroundColor: p.card, foregroundColor: p.text, minimumSize: const Size(44, 44)),
                   tooltip: 'إغلاق',
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.close),

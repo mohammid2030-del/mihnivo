@@ -70,7 +70,8 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
             const SizedBox(height: 18),
             const Text('مهنيفو مقفل', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 28),
-            IconButton.filledTonal(
+            IconButton.filled(
+              style: IconButton.styleFrom(backgroundColor: AppColors.blue.withAlpha(40), foregroundColor: p.blueSoft),
               iconSize: 40,
               padding: const EdgeInsets.all(20),
               tooltip: 'افتح بالبصمة',
