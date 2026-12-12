@@ -91,7 +91,7 @@ Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPatt
               ]),
               if (s.income != null && !hideMoney) ...[
                 const SizedBox(height: 12),
-                Text('دخلك التقديري لهذا الدوام: ${money(s.income!)} $cur', style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w600)),
+                Text('دخلك التقديري لهذا الدوام: ${money(s.income!)} ${activeCountry.currency}', style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w600)),
               ],
               const SizedBox(height: 18),
               FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
@@ -316,7 +316,7 @@ class LiveScreen extends ConsumerWidget {
             _Stat(label: 'الاستراحات', value: hms(s.breaks)),
             _Stat(
               label: 'الدخل التقديري',
-              value: s.income == null ? 'أضف راتبك' : (hide ? '••••' : '${money(s.income!)} $cur'),
+              value: s.income == null ? 'أضف راتبك' : (hide ? '••••' : '${money(s.income!)} ${activeCountry.currency}'),
               small: s.income == null,
             ),
           ],

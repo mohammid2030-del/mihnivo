@@ -68,7 +68,7 @@ class _WorkCostScreenState extends ConsumerState<WorkCostScreen> {
     final pattern = ref.watch(profileProvider).valueOrNull?.pattern;
     final records = ref.watch(attendanceProvider).valueOrNull ?? const <AttendanceRecord>[];
     final hide = ref.watch(prefsProvider).valueOrNull?.hideHome ?? false;
-    String m(double v) => hide ? '•••• $cur' : '${money(v)} $cur';
+    String m(double v) => hide ? '•••• ${activeCountry.currency}' : '${money(v)} ${activeCountry.currency}';
 
     final month = DateTime(now.year, now.month + _offset);
 
@@ -242,7 +242,7 @@ class _WorkCostScreenState extends ConsumerState<WorkCostScreen> {
                     TapBarChart(
                       values: monthTotals,
                       labels: [for (final mo in months) arabicMonths[mo.month - 1]],
-                      format: (v) => hide ? '••••' : '${money(v)} $cur',
+                      format: (v) => hide ? '••••' : '${money(v)} ${activeCountry.currency}',
                       color: AppColors.amber,
                     ),
                     const EstimateNote('المصاريف المتكررة للأشهر السابقة تُقدَّر بعدد أيام حضورك الفعلية، وتُضاف المصاريف المسجلة بتاريخها.'),

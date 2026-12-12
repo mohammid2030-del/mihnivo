@@ -4,10 +4,10 @@ import 'package:flutter/services.dart';
 import '../core/theme.dart';
 import '../core/country.dart';
 
+export '../core/format.dart' show durationAr;
+
 /// قيمة خاصة تعني «عملة الدولة الحالية».
 const currencySuffix = '¤';
-
-export '../core/format.dart' show durationAr;
 
 double parseNum(String s) => double.tryParse(s.replaceAll(',', '').replaceAll('٫', '.').trim()) ?? 0;
 
@@ -55,7 +55,7 @@ class _NumFieldState extends State<NumField> {
           keyboardType: TextInputType.numberWithOptions(decimal: widget.decimal),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(widget.decimal ? r'[0-9.,٫]' : r'[0-9]'))],
           onChanged: (s) => widget.onChanged(parseNum(s)),
-          decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix == currencySuffix ? cur : widget.suffix),
+          decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix == currencySuffix ? activeCountry.currency : widget.suffix),
         ),
       );
 }

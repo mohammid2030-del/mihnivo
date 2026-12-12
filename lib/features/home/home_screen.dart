@@ -159,7 +159,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text('$cur', style: TextStyle(fontSize: 13, color: p.sub)),
+                      Text('${activeCountry.currency}', style: TextStyle(fontSize: 13, color: p.sub)),
                     ]),
                     Text(salary == null ? 'أضف راتبك من تبويب الراتب' : 'يزيد مع كل دقيقة عمل',
                         style: TextStyle(fontSize: 11, color: p.greenSoft)),

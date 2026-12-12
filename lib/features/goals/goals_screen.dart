@@ -250,7 +250,7 @@ class _GoalSheetState extends ConsumerState<_GoalSheet> {
           if (_type.linked) ...[
             NumField(
               label: _type == GoalType.balance ? 'المؤشر المستهدف (من 100)' : (_type == GoalType.salary ? 'الراتب الإجمالي المستهدف' : 'المبلغ المستهدف'),
-              suffix: _type == GoalType.balance ? null : '$cur',
+              suffix: _type == GoalType.balance ? null : '${activeCountry.currency}',
               value: _value,
               onChanged: (v) => setState(() => _value = v),
             ),

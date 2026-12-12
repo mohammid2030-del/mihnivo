@@ -178,7 +178,7 @@ List<Insight> buildInsights(AssistantInput a) {
             InsightKind.salary,
             55,
             d > 0 ? 'راتبك المتوقع أعلى' : 'راتبك المتوقع أقل',
-            'المتوقع هذا الشهر ${money(expected)} $cur، ${d > 0 ? 'أعلى' : 'أقل'} بـ ${money(d.abs())} من الشهر الماضي'
+            'المتوقع هذا الشهر ${money(expected)} ${activeCountry.currency}، ${d > 0 ? 'أعلى' : 'أقل'} بـ ${money(d.abs())} من الشهر الماضي'
                 '${otNow > otLast ? ' بسبب العمل الإضافي' : ''}.',
             featureId: 'salary',
           ));
@@ -195,7 +195,7 @@ List<Insight> buildInsights(AssistantInput a) {
         if (mLast.monthly > 0 && mNow.monthly > mLast.monthly * 1.15) {
           final pct = ((mNow.monthly / mLast.monthly - 1) * 100).round();
           out.add(Insight('cost:${_mk(now)}:${pct ~/ 10}', InsightKind.cost, 45, 'ارتفعت مصاريف الدوام',
-              'تكلفة الذهاب للعمل هذا الشهر ${money(mNow.monthly)} $cur، أعلى بـ $pct% من الشهر الماضي.',
+              'تكلفة الذهاب للعمل هذا الشهر ${money(mNow.monthly)} ${activeCountry.currency}، أعلى بـ $pct% من الشهر الماضي.',
               featureId: 'workcost'));
         }
       }

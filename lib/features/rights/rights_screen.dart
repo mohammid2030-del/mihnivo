@@ -266,7 +266,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             Segmented(labels: const ['انتهاء أو إنهاء', 'استقالة'], index: _resign ? 1 : 0, onChanged: (i) => setState(() => _resign = i == 1)),
             _result(
               'المكافأة التقديرية',
-              '${money(r.due)} $cur',
+              '${money(r.due)} ${activeCountry.currency}',
               note: 'مدة الخدمة ${r.years.toStringAsFixed(2)} سنة · المكافأة الكاملة ${money(r.full)}'
                   '${_resign ? ' · نسبة الاستحقاق عند الاستقالة ${r.factor == 0 ? 'لا شيء (أقل من سنتين)' : r.factor == 1 ? 'كاملة' : r.factor < 0.5 ? 'الثلث' : 'الثلثان'}' : ''}',
             ),
@@ -277,7 +277,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             wageField,
             dates(),
-            _result('إجازتك السنوية', '$days يومًا', note: 'أجرها ${money(wage / 30 * days)} $cur يُدفع مقدمًا · مدة الخدمة ${years.toStringAsFixed(1)} سنة'),
+            _result('إجازتك السنوية', '$days يومًا', note: 'أجرها ${money(wage / 30 * days)} ${activeCountry.currency} يُدفع مقدمًا · مدة الخدمة ${years.toStringAsFixed(1)} سنة'),
           ]);
         },
       'sick' => () {
@@ -296,7 +296,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             ),
             _result(
               'أجرك عن هذه الأيام',
-              '${money(s.pay)} $cur',
+              '${money(s.pay)} ${activeCountry.currency}',
               note: '${s.fullDays} بأجر كامل · ${s.threeQuarterDays} بثلاثة أرباع · ${s.unpaidDays} دون أجر'
                   '${s.beyondDays > 0 ? ' · ${s.beyondDays} يومًا تتجاوز ما ينص عليه النظام' : ''}',
             ),
@@ -330,7 +330,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
               },
               child: Text('بداية الخدمة: ${dayMonth(start)} ${start.year}'),
             ),
-            _result('التعويض التقديري', '${money(comp)} $cur',
+            _result('التعويض التقديري', '${money(comp)} ${activeCountry.currency}',
                 note: '15 يومًا عن كل سنة (${years.toStringAsFixed(1)} سنة) وبحد أدنى أجر شهرين، ما لم يحدد العقد تعويضًا آخر.'),
           ]);
         },
@@ -349,7 +349,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             ),
             _result(
               'أجر العمل الإضافي',
-              '${money(overtimePay(hours: _hours, fullWage: wage, basicWage: basic, dailyHours: salary?.dailyHours ?? 8))} $cur',
+              '${money(overtimePay(hours: _hours, fullWage: wage, basicWage: basic, dailyHours: salary?.dailyHours ?? 8))} ${activeCountry.currency}',
               note: 'أجر الساعة (الأجر ÷ 30 ÷ ${trimNum(salary?.dailyHours ?? 8)}) + 50% من أجر الساعة الأساسي.',
             ),
           ]),
@@ -403,7 +403,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             ),
             _result(
               'المكافأة التقديرية',
-              '${money(r.due)} $cur',
+              '${money(r.due)} ${activeCountry.currency}',
               note: r.years < 1
                   ? 'لا تُستحق المكافأة قبل إتمام سنة خدمة متصلة.'
                   : 'مدة الخدمة ${r.years.toStringAsFixed(2)} سنة · 21 يومًا من الأساسي عن كل سنة من الخمس الأولى و30 بعدها، وبحد أقصى أجر سنتين.',
@@ -418,7 +418,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             _result('إجازتك السنوية', days == 0 ? 'لا تستحق بعد' : '$days يومًا',
                 note: days == 0
                     ? 'تبدأ بعد إتمام 6 أشهر: يومان عن كل شهر حتى إتمام السنة.'
-                    : 'مدة الخدمة ${years.toStringAsFixed(1)} سنة · بدل الأيام غير المستخدمة عند انتهاء الخدمة يُحسب على الأساسي: ${money(basic / 30 * days)} $cur'),
+                    : 'مدة الخدمة ${years.toStringAsFixed(1)} سنة · بدل الأيام غير المستخدمة عند انتهاء الخدمة يُحسب على الأساسي: ${money(basic / 30 * days)} ${activeCountry.currency}'),
           ]);
         },
       'ae_sick' => () {
@@ -437,7 +437,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             ),
             _result(
               'أجرك عن هذه الأيام',
-              '${money(s.pay)} $cur',
+              '${money(s.pay)} ${activeCountry.currency}',
               note: '${s.fullDays} بأجر كامل · ${s.threeQuarterDays} بنصف الأجر · ${s.unpaidDays} دون أجر'
                   '${s.beyondDays > 0 ? ' · ${s.beyondDays} يومًا تتجاوز 90 يومًا' : ''}',
             ),
@@ -467,7 +467,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
                 note: 'الإشعار بين 30 و90 يومًا، ومن لا يلتزم به يدفع للطرف الآخر بدل مدة الإشعار على آخر أجر.'),
             const SizedBox(height: 12),
             wageField,
-            _result('بدل الإشعار إن لم يُلتزم به', '${money(wage / 30 * _noticeDays.round())} $cur'),
+            _result('بدل الإشعار إن لم يُلتزم به', '${money(wage / 30 * _noticeDays.round())} ${activeCountry.currency}'),
           ]);
         },
       'ae_overtime' => () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -504,7 +504,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             ),
             _result(
               'أجر العمل الإضافي',
-              '${money(overtimePayUae(basicWage: basic, dayHours: _hours - math.min(_night, _hours), nightHours: math.min(_night, _hours), restDayHours: _rest, dailyHours: salary?.dailyHours ?? 8))} $cur',
+              '${money(overtimePayUae(basicWage: basic, dayHours: _hours - math.min(_night, _hours), nightHours: math.min(_night, _hours), restDayHours: _rest, dailyHours: salary?.dailyHours ?? 8))} ${activeCountry.currency}',
               note: 'أجر الساعة الأساسي (الأساسي ÷ 30 ÷ ${trimNum(salary?.dailyHours ?? 8)}) + 25%، والليلي ويوم الراحة + 50%.',
             ),
           ]),

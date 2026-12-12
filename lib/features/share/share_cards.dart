@@ -117,7 +117,7 @@ CardContent buildCard(CardKind k, WidgetRef ref, DateTime now) {
       return CardContent(fullDate(r.checkIn), 'انتهى دوامي', hoursLabel(w).replaceAll(' ساعة', ''), 'ساعة عمل', [
         if (s != null) CardStat('المناوبة', s.kind.label),
         CardStat('من – إلى', '${timeLabel(r.checkIn)} – ${timeLabel(r.checkOut!)}'),
-        if (salary != null) CardStat('دخل المناوبة', '${money(w.inSeconds / 3600 * salary.hourlyActual)} $cur', sensitive: true),
+        if (salary != null) CardStat('دخل المناوبة', '${money(w.inSeconds / 3600 * salary.hourlyActual)} ${activeCountry.currency}', sensitive: true),
       ]);
     case CardKind.leaveStart:
       final ls = leaves.leaves.where((l) => l.days > 0 && !l.end.isBefore(dateOnly(now))).toList()..sort((a, b) => a.start.compareTo(b.start));
@@ -133,7 +133,7 @@ CardContent buildCard(CardKind k, WidgetRef ref, DateTime now) {
       final d = daysBetween(dateOnly(now), pd);
       return CardContent('يوم الراتب ${fullDate(pd)}', d == 0 ? 'اليوم يوم الراتب' : 'باقي على الراتب', '$d', d <= 10 && d > 2 ? 'أيام' : 'يوم', [
         CardStat('الصافي المتوقع',
-            '${money(pattern == null ? payslip(salary, Duration.zero).net : payslipFor(salary, pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1)).net)} $cur',
+            '${money(pattern == null ? payslip(salary, Duration.zero).net : payslipFor(salary, pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1)).net)} ${activeCountry.currency}',
             sensitive: true),
       ]);
     case CardKind.anniversary:
@@ -160,7 +160,7 @@ CardContent buildCard(CardKind k, WidgetRef ref, DateTime now) {
       return CardContent(fullDate(g.achievedAt!), k.label, '✓', '', [
         CardStat('', g.title),
         if (g.milestones.isNotEmpty) CardStat('المراحل', '${g.milestones.length}'),
-        if (g.type == GoalType.saving && g.targetValue != null) CardStat('المبلغ', '${money(g.targetValue!)} $cur', sensitive: true),
+        if (g.type == GoalType.saving && g.targetValue != null) CardStat('المبلغ', '${money(g.targetValue!)} ${activeCountry.currency}', sensitive: true),
       ]);
     case CardKind.monthly:
     case CardKind.yearly:
@@ -175,7 +175,7 @@ CardContent buildCard(CardKind k, WidgetRef ref, DateTime now) {
         if (st.leaveDays > 0) CardStat('إجازة', '${st.leaveDays} يوم'),
         if (st.goalsAchieved.isNotEmpty) CardStat('أهداف محققة', '${st.goalsAchieved.length}'),
         if (st.achievements.isNotEmpty) CardStat('إنجازات', '${st.achievements.length}'),
-        if (st.incomeRecorded > 0) CardStat('دخل مسجّل', '${money(st.incomeRecorded)} $cur', sensitive: true),
+        if (st.incomeRecorded > 0) CardStat('دخل مسجّل', '${money(st.incomeRecorded)} ${activeCountry.currency}', sensitive: true),
       ]);
   }
 }

@@ -31,7 +31,7 @@ Future<File> buildPeriodReport({
   final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Regular.ttf'));
   final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/IBMPlexSansArabic-Bold.ttf'));
   final rows = records.where((r) => !r.checkIn.isBefore(from) && r.checkIn.isBefore(to)).toList()..sort((a, b) => a.checkIn.compareTo(b.checkIn));
-  String m(double v) => hideMoney ? '••••' : '${money(v)} $cur';
+  String m(double v) => hideMoney ? '••••' : '${money(v)} ${activeCountry.currency}';
   final singleMonth = to.difference(from).inDays <= 31;
   final title = singleMonth ? 'تقرير ${arabicMonths[from.month - 1]} ${from.year}' : 'تقرير ${from.year}';
 

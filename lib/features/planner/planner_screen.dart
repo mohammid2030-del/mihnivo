@@ -12,7 +12,7 @@ import '../../widgets/common.dart';
 import '../../core/country.dart';
 
 Future<double?> askNumber(BuildContext context, String title, {double? initial, String? suffix}) async {
-  suffix ??= cur;
+  suffix ??= activeCountry.currency;
   final c = TextEditingController(text: initial == null || initial == 0 ? '' : initial.toStringAsFixed(0));
   final v = await showDialog<double>(
     context: context,
@@ -132,7 +132,7 @@ class PlannerScreen extends ConsumerWidget {
                         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                           Text(money(daily < 0 ? 0 : daily), style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: daily < 0 ? p.red : p.text)),
                           const SizedBox(width: 6),
-                          Text('$cur / يوم', style: TextStyle(fontSize: 13, color: p.sub)),
+                          Text('${activeCountry.currency} / يوم', style: TextStyle(fontSize: 13, color: p.sub)),
                         ]),
                       ]),
                     ),
@@ -185,7 +185,7 @@ class PlannerScreen extends ConsumerWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     const Expanded(child: Text('نسبة الادخار', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                    Text('${money(save)} $cur', style: TextStyle(fontSize: 12, color: p.greenSoft)),
+                    Text('${money(save)} ${activeCountry.currency}', style: TextStyle(fontSize: 12, color: p.greenSoft)),
                   ]),
                   const SizedBox(height: 10),
                   Segmented(
@@ -238,7 +238,7 @@ class PlannerScreen extends ConsumerWidget {
               FilledButton(
                 onPressed: () async {
                   await n.save(plan.copyWith(approved: true));
-                  if (context.mounted) toast(context, 'اعتمدت الخطة. مصروفك اليومي ${money(daily < 0 ? 0 : daily)} $cur');
+                  if (context.mounted) toast(context, 'اعتمدت الخطة. مصروفك اليومي ${money(daily < 0 ? 0 : daily)} ${activeCountry.currency}');
                 },
                 child: Text(plan.approved ? 'تحديث الخطة' : 'اعتماد الخطة'),
               ),
@@ -268,7 +268,7 @@ class _CommitmentsSheet extends ConsumerWidget {
             TextField(
               controller: amount,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: InputDecoration(labelText: 'المبلغ', suffixText: cur),
+              decoration: InputDecoration(labelText: 'المبلغ', suffixText: activeCountry.currency),
             ),
             const SizedBox(height: 10),
             Row(children: [

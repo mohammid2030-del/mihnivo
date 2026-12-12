@@ -73,7 +73,7 @@ class _SalarySetupScreenState extends ConsumerState<SalarySetupScreen> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: label, suffixText: cur),
+          decoration: InputDecoration(labelText: label, suffixText: activeCountry.currency),
         ),
       );
 

@@ -35,7 +35,7 @@ Future<void> askReceived(BuildContext context, WidgetRef ref, DateTime month) as
         autofocus: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-        decoration: InputDecoration(suffixText: cur, hintText: 'المبلغ في مسير الراتب'),
+        decoration: InputDecoration(suffixText: activeCountry.currency, hintText: 'المبلغ في مسير الراتب'),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
@@ -160,7 +160,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                 Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                   Text(_m(slip.net), style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
                   const SizedBox(width: 8),
-                  Text('$cur', style: TextStyle(fontSize: 15, color: p.sub)),
+                  Text('${activeCountry.currency}', style: TextStyle(fontSize: 15, color: p.sub)),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -259,8 +259,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             ]),
             const SizedBox(height: 10),
             Text(
-              'العمل الإضافي ${config.rules.overtimeNote} أجر ساعتك الإضافية ${_m(config.overtimeHourly)} $cur'
-              '${config.offDayHourly != config.overtimeHourly ? '، وفي يوم الراحة ${_m(config.offDayHourly)} $cur' : ''}. الأرقام تقديرية.',
+              'العمل الإضافي ${config.rules.overtimeNote} أجر ساعتك الإضافية ${_m(config.overtimeHourly)} ${activeCountry.currency}'
+              '${config.offDayHourly != config.overtimeHourly ? '، وفي يوم الراحة ${_m(config.offDayHourly)} ${activeCountry.currency}' : ''}. الأرقام تقديرية.',
               style: TextStyle(fontSize: 11, height: 1.6, color: p.muted),
             ),
           ],
