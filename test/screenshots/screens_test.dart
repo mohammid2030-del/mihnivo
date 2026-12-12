@@ -16,6 +16,7 @@ import 'package:mihnivo/domain/assistant.dart';
 import 'package:mihnivo/domain/goals.dart';
 import 'package:mihnivo/domain/journal.dart';
 import 'package:mihnivo/domain/lab.dart';
+import 'package:mihnivo/domain/rights.dart';
 import 'package:mihnivo/domain/life.dart';
 import 'package:mihnivo/domain/payroll.dart';
 import 'package:mihnivo/domain/ready.dart';
@@ -35,7 +36,10 @@ import 'package:mihnivo/features/live/live_screen.dart';
 import 'package:mihnivo/features/ready/ready_screen.dart';
 import 'package:mihnivo/features/sleep/sleep_screen.dart';
 import 'package:mihnivo/features/journey/journey_screen.dart';
+import 'package:mihnivo/features/journey/cinematic_journey.dart';
 import 'package:mihnivo/features/leaves/leaves_screen.dart';
+import 'package:mihnivo/features/rights/rights_screen.dart';
+import 'package:mihnivo/features/share/share_cards.dart';
 import 'package:mihnivo/features/life/life_screen.dart';
 import 'package:mihnivo/features/markets/markets_screen.dart';
 import 'package:mihnivo/features/onboarding/setup_screen.dart';
@@ -319,6 +323,8 @@ Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
       ),
     );
 
+final rightsPack = RightsPack.parse(File('assets/rights/sa.json').readAsStringSync());
+
 void main() {
   setUpAll(loadFonts);
 
@@ -357,6 +363,12 @@ void main() {
     '32_journal': (const JournalScreen(), 1100),
     '33_assistant': (const AssistantScreen(), 1700),
     '34_life_hub_v2': (const Scaffold(body: LifeHub()), 1300),
+    '35_rights': (const RightsScreen(), 1500),
+    '36_rights_eos': (Builder(builder: (_) => RightTopicScreen(pack: rightsPack, topic: rightsPack.topics.firstWhere((t) => t.id == 'eos'))), 1500),
+    '37_rights_holidays': (Builder(builder: (_) => RightTopicScreen(pack: rightsPack, topic: rightsPack.topics.firstWhere((t) => t.id == 'holidays'))), 900),
+    '38_share_story': (const ShareStudioScreen(), 1700),
+    '39_share_prism': (const ShareStudioScreen(initial: CardKind.anniversary, initialStyle: CardStyle.prism, initialSize: CardSize.square), 1500),
+    '40_journey_cinematic': (const CinematicJourney(), 844),
   };
 
   for (final dark in [true, false]) {

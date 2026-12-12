@@ -1,0 +1,133 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
+/// محتوى «حقوقي» يُحمّل من ملف JSON محلي لكل دولة، ليسهل تحديثه وإضافة دول لاحقًا.
+
+class RightsSource {
+  final String id, title, publisher, url;
+  const RightsSource(this.id, this.title, this.publisher, this.url);
+}
+
+class RightPoint {
+  final String text;
+  final String ref; // رقم المادة إن تحققنا منه، وإلا فارغ
+  final String src;
+  final String? pending; // ملاحظة إذا كانت المعلومة لم يُتحقق منها كاملة
+  const RightPoint(this.text, this.ref, this.src, this.pending);
+}
+
+class RightTopic {
+  final String id, title, icon, calc;
+  final List<RightPoint> points;
+  const RightTopic(this.id, this.title, this.icon, this.calc, this.points);
+}
+
+class RightsPack {
+  final String country, countryName, law, scope, disclaimer;
+  final int version;
+  final DateTime verifiedAt;
+  final Map<String, RightsSource> sources;
+  final List<RightTopic> topics;
+  const RightsPack(this.country, this.countryName, this.version, this.verifiedAt, this.law, this.scope, this.disclaimer, this.sources,
+      this.topics);
+
+  /// يرفض المحتوى إذا كانت أي نقطة بلا مصدر معروف (لا ننشر معلومة دون مصدر).
+  factory RightsPack.parse(String json) {
+    final j = jsonDecode(json) as Map<String, dynamic>;
+    final sources = {
+      for (final e in (j['sources'] as Map<String, dynamic>).entries)
+        e.key: RightsSource(e.key, e.value['title'] as String, e.value['publisher'] as String, e.value['url'] as String),
+    };
+    final topics = [
+      for (final t in j['topics'] as List)
+        RightTopic(
+          t['id'] as String,
+          t['title'] as String,
+          t['icon'] as String? ?? '',
+          t['calc'] as String? ?? '',
+          [
+            for (final p in t['points'] as List)
+              RightPoint(p['text'] as String, p['ref'] as String? ?? '', p['src'] as String, p['pending'] as String?),
+          ],
+        ),
+    ];
+    for (final t in topics) {
+      for (final p in t.points) {
+        if (!sources.containsKey(p.src)) throw FormatException('نقطة بلا مصدر في ${t.id}');
+        final url = sources[p.src]!.url;
+        if (!url.startsWith('https://') || !Uri.parse(url).host.endsWith('.gov.sa')) {
+          throw FormatException('مصدر غير حكومي: $url');
+        }
+      }
+    }
+    return RightsPack(j['country'] as String, j['countryName'] as String, j['version'] as int, DateTime.parse(j['verifiedAt'] as String),
+        j['law'] as String, j['scope'] as String, j['disclaimer'] as String, sources, topics);
+  }
+}
+
+// ======================= حاسبات تقديرية =======================
+
+/// مكافأة نهاية الخدمة: نصف شهر عن كل سنة من الخمس الأولى، وشهر عن كل سنة بعدها، وأجزاء السنة بنسبتها،
+/// والأجر الأخير أساس الحساب. عند الاستقالة: لا شيء قبل سنتين، ثلث (2–5)، ثلثان (أكثر من 5 وأقل من 10)، كاملة (10 فأكثر).
+class EosResult {
+  final double years;
+  final double full;
+  final double factor; // نسبة الاستحقاق عند الاستقالة
+  const EosResult(this.years, this.full, this.factor);
+  double get due => full * factor;
+}
+
+EosResult endOfService({required double wage, required DateTime start, required DateTime end, required bool resignation}) {
+  final days = end.difference(start).inDays.clamp(0, 100000);
+  final years = days / 365;
+  final first = math.min(years, 5.0), rest = math.max(0.0, years - 5);
+  final full = wage / 2 * first + wage * rest;
+  var factor = 1.0;
+  if (resignation) {
+    if (years < 2) {
+      factor = 0;
+    } else if (years <= 5) {
+      factor = 1 / 3;
+    } else if (years < 10) {
+      factor = 2 / 3;
+    }
+  }
+  return EosResult(years, full, factor);
+}
+
+/// الإجازة السنوية: 21 يومًا، و30 بعد 5 سنوات متصلة. أجر اليوم = الأجر الشهري ÷ 30.
+int annualLeaveDays(double serviceYears) => serviceYears >= 5 ? 30 : 21;
+
+/// الإجازة المرضية خلال السنة: 30 يومًا بأجر كامل، 60 بثلاثة أرباع، 30 دون أجر.
+class SickPay {
+  final int fullDays, threeQuarterDays, unpaidDays, beyondDays;
+  final double pay;
+  const SickPay(this.fullDays, this.threeQuarterDays, this.unpaidDays, this.beyondDays, this.pay);
+}
+
+SickPay sickPay(int days, double monthlyWage) {
+  final d = math.max(0, days);
+  final full = math.min(d, 30);
+  final tq = math.min(math.max(0, d - 30), 60);
+  final unpaid = math.min(math.max(0, d - 90), 30);
+  final beyond = math.max(0, d - 120);
+  final daily = monthlyWage / 30;
+  return SickPay(full, tq, unpaid, beyond, full * daily + tq * daily * 0.75);
+}
+
+/// مدة الإشعار في العقد غير محدد المدة: 60 يومًا من صاحب العمل و30 من العامل للأجر الشهري، و30 لأي طرف لغير الشهري.
+int noticeDays({required bool byEmployer, required bool monthlyWage}) => monthlyWage && byEmployer ? 60 : 30;
+
+/// تعويض الإنهاء لسبب غير مشروع (ما لم يحدد العقد غيره): 15 يومًا عن كل سنة في غير محدد المدة، أو أجر المدة الباقية في محدد المدة، وبحد أدنى أجر شهرين.
+double unfairTerminationComp({required double wage, required double serviceYears, required bool fixedTerm, double remainingMonths = 0}) {
+  final v = fixedTerm ? wage * remainingMonths : wage / 30 * 15 * serviceYears;
+  return math.max(v, wage * 2);
+}
+
+/// أجر العمل الإضافي: أجر الساعة الفعلي + 50% من أجر الساعة الأساسي.
+double overtimePay({required double hours, required double fullWage, required double basicWage, double dailyHours = 8}) =>
+    hours * (fullWage / 30 / dailyHours + 0.5 * basicWage / 30 / dailyHours);
+
+/// نهاية فترة التجربة: البداية + المدة المتفق عليها (بحد أقصى 180) + أيام الإجازات المستثناة.
+DateTime probationEnd(DateTime start, int days, {int excludedDays = 0}) =>
+    DateTime(start.year, start.month, start.day).add(Duration(days: math.min(days, 180) + excludedDays - 1));

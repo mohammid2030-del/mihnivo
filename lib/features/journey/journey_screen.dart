@@ -11,10 +11,14 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../data/extra_models.dart';
+import '../../domain/journey.dart';
 import '../../domain/payroll.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import 'cinematic_journey.dart';
+import 'report_pdf.dart';
 
 class _Badge {
   final IconData icon;
@@ -73,8 +77,15 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
       if (firstUse == null || r.checkIn.isBefore(firstUse)) firstUse = r.checkIn;
     }
     final countFrom = firstUse == null || dateOnly(firstUse).isBefore(from) ? from : dateOnly(firstUse);
-    final elapsed = records.isEmpty ? 0 : daysBetween(countFrom, now) + 1;
-    final restDays = (elapsed - workDays).clamp(0, 400);
+    // أيام الراحة المؤكدة من الجدول فقط (الأيام غير المسجلة لا تُحسب راحة)
+    final restDays = journeyStats(
+      pattern: pattern,
+      records: records,
+      periodStart: from,
+      periodEnd: to,
+      now: now,
+      leaves: leaves ?? const LeavesState(),
+    ).restDays;
     final ot = overtimeIn(pattern, records, from, to);
     final leaveDays = (leaves?.leaves ?? const [])
         .where((l) => l.days > 0 && !l.start.isBefore(from) && l.start.isBefore(to))
@@ -228,10 +239,31 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: p.text, foregroundColor: p.bg),
-                onPressed: _sharing ? null : _share,
-                icon: const Icon(Icons.ios_share),
-                label: const Text('شارك رحلتك'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CinematicJourney(yearly: _yearly))),
+                icon: const Icon(Icons.play_circle_outline),
+                label: const Text('شاهد رحلتك'),
               ),
+            ),
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _sharing ? null : _share,
+                    icon: const Icon(Icons.ios_share, size: 18),
+                    label: const Text('مشاركة البطاقة'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => shareMonthlyReport(context, ref, from, _yearly ? DateTime(now.year + 1) : DateTime(now.year, now.month + 1)),
+                    icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+                    label: const Text('تقرير PDF'),
+                  ),
+                ),
+              ]),
             ),
           ],
         ),

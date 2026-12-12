@@ -230,7 +230,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             if (!widget.standalone) ...[
               const LiveMiniCard(),
               const SizedBox(height: 10),
-              FeatureGrid(items: [for (final id in const ['attendance', 'leaves', 'prayer', 'ready']) featureById(id)]),
+              FeatureGrid(items: [for (final id in const ['attendance', 'leaves', 'rights', 'prayer', 'ready']) featureById(id)]),
               const SizedBox(height: 14),
             ],
             Segmented(labels: const ['أسبوع', 'شهر', 'سنة'], index: _view, onChanged: _setView),

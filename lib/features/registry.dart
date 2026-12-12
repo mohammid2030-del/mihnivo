@@ -19,9 +19,11 @@ import 'paywall/paywall_screen.dart';
 import 'planner/planner_screen.dart';
 import 'prayer/prayer_screen.dart';
 import 'ready/ready_screen.dart';
+import 'rights/rights_screen.dart';
 import 'salary/salary_screen.dart';
 import 'schedule/schedule_screen.dart';
 import 'settings/settings_screen.dart';
+import 'share/share_cards.dart';
 import 'sleep/sleep_screen.dart';
 import 'vault/vault_screen.dart';
 import 'workcost/work_cost_screen.dart';
@@ -52,6 +54,8 @@ final features = <Feature>[
       ['إجازة', 'استئذان', 'مرضية', 'رصيد'], () => const LeavesScreen()),
   Feature('prayer', 'الصلاة والدوام', 'الصلوات داخل مناوبتك', Icons.mosque_outlined, AppColors.green, Hub.work,
       ['صلاة', 'أذان', 'مواقيت'], () => const PrayerScreen()),
+  Feature('rights', 'حقوقي الوظيفية', 'من المصادر الحكومية الرسمية مع حاسبات', Icons.gavel_outlined, AppColors.green, Hub.work,
+      ['حقوق', 'نظام العمل', 'نهاية الخدمة', 'مكافأة', 'استقالة', 'تجربة', 'إشعار', 'رمضان', 'مرضية'], () => const RightsScreen()),
   Feature('salary', 'الراتب', 'الصافي والبدلات والعمل الإضافي', Icons.account_balance_wallet_outlined, AppColors.blue, Hub.money,
       ['راتب', 'بدلات', 'تأمينات', 'إضافي', 'مسير'], () => const SalaryScreen(standalone: true)),
   Feature('planner', 'مخطط الراتب', 'المصروف اليومي الآمن والالتزامات', Icons.pie_chart_outline, AppColors.violet, Hub.money,
@@ -72,6 +76,8 @@ final features = <Feature>[
       ['هدف', 'أهداف', 'ترقية', 'شهادة', 'دورة', 'مهارة'], () => const GoalsScreen()),
   Feature('journal', 'يومياتي الوظيفية', 'سجل خاص مشفّر للإنجازات والاجتماعات', Icons.menu_book_outlined, AppColors.violet, Hub.life,
       ['يوميات', 'ملاحظات', 'اجتماع', 'إنجاز', 'سجل', 'مذكرات'], () => const JournalScreen()),
+  Feature('share', 'شارك إنجازك', 'بطاقات بأربعة مقاسات من بياناتك', Icons.ios_share, AppColors.violet, Hub.life,
+      ['مشاركة', 'بطاقة', 'سناب', 'قصة', 'إنجاز'], () => const ShareStudioScreen()),
   Feature('ready', 'استعد لدوامك', 'متى تنام وتصحى وتطلع', Icons.alarm_outlined, AppColors.amber, Hub.life,
       ['استعداد', 'منبه', 'طريق', 'خروج'], () => const ReadyScreen()),
   Feature('sleep', 'النوم والمناوبات', 'مواعيد نوم تناسب جدولك وسجل نومك', Icons.bedtime_outlined, AppColors.violet, Hub.life,
