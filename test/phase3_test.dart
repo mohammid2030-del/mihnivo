@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mihnivo/data/models.dart';
 import 'package:mihnivo/domain/lab.dart';
 import 'package:mihnivo/domain/work_cost.dart';
+import 'package:mihnivo/widgets/inputs.dart';
 
 void main() {
   group('محاكي المستقبل الوظيفي', () {
@@ -124,6 +125,14 @@ void main() {
       expect(s[0].real, closeTo(1200 / 1.1, 1e-9));
       expect(s[0].monthlyAt4pct, closeTo(1200 * 0.04 / 12, 1e-9));
     });
+  });
+
+  test('صياغة المدة', () {
+    expect(durationAr(70), 'ساعة و10 د');
+    expect(durationAr(120), 'ساعتان');
+    expect(durationAr(45), '45 د');
+    expect(durationAr(195), '3 ساعات و15 د');
+    expect(parseNum('1,250.5'), 1250.5);
   });
 
   group('التكلفة الحقيقية للدوام', () {

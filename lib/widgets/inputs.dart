@@ -5,6 +5,14 @@ import '../core/theme.dart';
 
 double parseNum(String s) => double.tryParse(s.replaceAll(',', '').replaceAll('٫', '.').trim()) ?? 0;
 
+/// مدة بالساعات والدقائق: «ساعة و10 د».
+String durationAr(int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  final hs = switch (h) { 0 => '', 1 => 'ساعة', 2 => 'ساعتان', _ => '$h ساعات' };
+  if (h == 0) return '$m د';
+  return m == 0 ? hs : '$hs و$m د';
+}
+
 String trimNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
 /// حقل رقمي يحتفظ بالنص أثناء الكتابة ويرسل القيمة عند كل تغيير.
@@ -22,17 +30,20 @@ class NumField extends StatefulWidget {
 
 class _NumFieldState extends State<NumField> {
   late final _c = TextEditingController(text: widget.value == 0 ? '' : trimNum(widget.value));
+  final _focus = FocusNode();
 
   @override
   void didUpdateWidget(NumField old) {
     super.didUpdateWidget(old);
-    if (parseNum(_c.text) != widget.value && !FocusScope.of(context).hasFocus) {
+    // تحديث النص إذا تغيرت القيمة من الخارج (مثل تحميل البيانات) والمستخدم لا يكتب في هذا الحقل
+    if (!_focus.hasFocus && parseNum(_c.text) != widget.value) {
       _c.text = widget.value == 0 ? '' : trimNum(widget.value);
     }
   }
 
   @override
   void dispose() {
+    _focus.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -42,6 +53,7 @@ class _NumFieldState extends State<NumField> {
         padding: const EdgeInsets.only(bottom: 10),
         child: TextField(
           controller: _c,
+          focusNode: _focus,
           keyboardType: TextInputType.numberWithOptions(decimal: widget.decimal),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(widget.decimal ? r'[0-9.,٫]' : r'[0-9]'))],
           onChanged: (s) => widget.onChanged(parseNum(s)),
@@ -84,6 +96,7 @@ class SliderRow extends StatelessWidget {
         max: max,
         divisions: divisions,
         activeColor: color,
+        inactiveColor: p.track,
         label: display,
         semanticFormatterCallback: (_) => '$label $display',
         onChanged: onChanged,
