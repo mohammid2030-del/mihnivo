@@ -69,8 +69,8 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
 
     final nextInShift = next != null && shift != null && !next.time.isBefore(shift.start) && !next.time.isAfter(shift.end);
     final untilEnd = shift == null || next == null ? null : shift.end.difference(next.time);
-    final official = OfficialTimetable.ae;
-    final lastOfficial = city.country == 'AE' ? official?.lastDay(city) : null;
+    final official = OfficialTimetable.of(city.country);
+    final lastOfficial = official?.lastDay(city);
 
     return Scaffold(
       body: GlowBackground(
@@ -210,7 +210,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                   if (!dayPrayers.available)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text('لم تنشر الهيئة جدول هذا التاريخ بعد. لا نعرض أوقاتًا محسوبة بدلًا من الجدول الرسمي.',
+                      child: Text('لم يُنشر الجدول الرسمي لهذا التاريخ بعد. لا نعرض أوقاتًا محسوبة بدلًا منه.',
                           style: TextStyle(fontSize: 13, color: p.muted, height: 1.6)),
                     ),
                   for (var i = 0; i < dayPrayers.prayers.length; i++)
@@ -238,10 +238,10 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                     }),
                 ]),
               ),
-              if (city.country == 'AE' && official != null && official.covers(city)) ...[
+              if (official != null && official.covers(city)) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'المواقيت كما نشرتها ${official.source} لمنطقة ${official.cities[city.name]!.area}، دون أي حساب. '
+                  'المواقيت كما نشرتها ${official.source} لـ${official.cities[city.name]!.area}، دون أي حساب. '
                   'الجدول متوفر حتى ${dayMonth(lastOfficial!)} ${lastOfficial.year}، ويُحدَّث مع التطبيق.',
                   style: TextStyle(fontSize: 11, color: p.muted, height: 1.6),
                 ),

@@ -56,6 +56,7 @@ int hijriMonthLength(int y, int m) {
 
 List<Occasion> _hijriOccasions(int y, String cc) {
   final ae = cc == 'AE';
+  final qa = cc == 'QA';
   final out = <Occasion>[];
   void add(int m, int d, String t, OccasionKind k, {int days = 1, String? note}) {
     final g = fromHijri(y, m, d);
@@ -69,7 +70,9 @@ List<Occasion> _hijriOccasions(int y, String cc) {
       days: hijriMonthLength(y, 9),
       note: ae
           ? 'تُخفّض ساعات العمل في القطاع الخاص ساعتين يوميًا.'
-          : 'تُخفّض ساعات العمل الفعلية للمسلمين إلى 6 ساعات يوميًا أو 36 ساعة أسبوعيًا.');
+          : qa
+              ? 'ساعات العمل 6 يوميًا و36 أسبوعيًا (المادة 73 من قانون العمل القطري).'
+              : 'تُخفّض ساعات العمل الفعلية للمسلمين إلى 6 ساعات يوميًا أو 36 ساعة أسبوعيًا.');
   add(9, 21, 'العشر الأواخر من رمضان', OccasionKind.islamic);
   // إجازة الفطر: 4 أيام من اليوم التالي للتاسع والعشرين من رمضان
   final r29 = fromHijri(y, 9, 29);
@@ -80,14 +83,23 @@ List<Occasion> _hijriOccasions(int y, String cc) {
         days: s3.difference(r29).inDays + 1,
         hijri: true,
         note: 'من 29 رمضان إلى 3 شوال، ويُضاف 30 رمضان إن اكتمل الشهر. الموعد النهائي يعلنه الإعلان الرسمي.'));
+  } else if (qa) {
+    add(10, 1, 'إجازة عيد الفطر', OccasionKind.holiday,
+        days: 3, note: 'ثلاثة أيام على الأقل بأجر كامل (المادة 78)، وقد تُمدَّد بإعلان رسمي.');
   } else if (r29 != null) {
     out.add(Occasion(r29.add(const Duration(days: 1)), 'إجازة عيد الفطر', OccasionKind.holiday,
         days: 4, hijri: true, note: 'تبدأ من اليوم التالي للتاسع والعشرين من رمضان حسب نظام العمل، والموعد النهائي يعلنه الإعلان الرسمي.'));
   }
   add(12, 1, 'العشر الأوائل من ذي الحجة', OccasionKind.islamic);
   add(12, 8, 'يوم التروية', OccasionKind.islamic);
-  add(12, 9, 'إجازة عيد الأضحى (من يوم عرفة)', OccasionKind.holiday,
-      days: 4, note: 'تبدأ من يوم الوقوف بعرفة حسب نظام العمل، والموعد النهائي يعلنه الإعلان الرسمي.');
+  if (qa) {
+    add(12, 9, 'يوم عرفة', OccasionKind.islamic);
+    add(12, 10, 'إجازة عيد الأضحى', OccasionKind.holiday,
+        days: 3, note: 'ثلاثة أيام على الأقل بأجر كامل (المادة 78)، وقد تُمدَّد بإعلان رسمي.');
+  } else {
+    add(12, 9, 'إجازة عيد الأضحى (من يوم عرفة)', OccasionKind.holiday,
+        days: 4, note: 'تبدأ من يوم الوقوف بعرفة حسب نظام العمل، والموعد النهائي يعلنه الإعلان الرسمي.');
+  }
   return out;
 }
 
@@ -99,6 +111,10 @@ List<Occasion> _gregorianOccasions(int y, String cc) => [
         Occasion(DateTime(y, 8, 28), 'يوم المرأة الإماراتية', OccasionKind.national),
         Occasion(DateTime(y, 11, 3), 'يوم العلم الإماراتي', OccasionKind.national),
         Occasion(DateTime(y, 11, 30), 'يوم الشهيد', OccasionKind.national),
+      ] else if (cc == 'QA') ...[
+        Occasion(DateTime(y, 12, 18), 'اليوم الوطني لدولة قطر', OccasionKind.holiday, note: 'إجازة رسمية بأجر كامل (المادة 78).'),
+        Occasion(_nthWeekday(y, 2, DateTime.tuesday, 2), 'اليوم الرياضي للدولة', OccasionKind.holiday,
+            note: 'الثلاثاء الثاني من فبراير، إجازة رسمية تعلنها الجهات المختصة كل عام.'),
       ] else ...[
         Occasion(DateTime(y, 2, 22), 'يوم التأسيس', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.'),
         Occasion(DateTime(y, 9, 23), 'اليوم الوطني السعودي', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.'),
@@ -120,6 +136,14 @@ List<Occasion> _gregorianOccasions(int y, String cc) => [
       Occasion(DateTime(y, 12, 10), 'اليوم العالمي لحقوق الإنسان', OccasionKind.international),
       Occasion(DateTime(y, 12, 18), 'اليوم العالمي للغة العربية', OccasionKind.international),
     ];
+
+DateTime _nthWeekday(int y, int m, int weekday, int n) {
+  var d = DateTime(y, m, 1);
+  while (d.weekday != weekday) {
+    d = d.add(const Duration(days: 1));
+  }
+  return d.add(Duration(days: 7 * (n - 1)));
+}
 
 /// كل المناسبات التي تتقاطع مع الفترة [from, to).
 List<Occasion> occasionsBetween(DateTime from, DateTime to,

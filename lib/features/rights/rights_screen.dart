@@ -540,6 +540,133 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             Text(notes[_probCase], style: TextStyle(fontSize: 13, color: context.pal.sub, height: 1.6)),
           ]);
         },
+      'qa_eos' => () {
+          final r = endOfServiceQatar(basic: basic, start: start, end: _end);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            NumField(label: 'الأجر الأساسي الأخير', value: basic, onChanged: (v) => setState(() => _basic = v)),
+            dates(),
+            _result(
+              'المكافأة (الحد الأدنى)',
+              '${money(r.due)} ${activeCountry.currency}',
+              note: r.years < 1
+                  ? 'لا تُستحق المكافأة قبل إتمام سنة خدمة كاملة.'
+                  : 'مدة الخدمة ${r.years.toStringAsFixed(2)} سنة · أجر 3 أسابيع من آخر أساسي عن كل سنة، وأجزاء السنة بنسبتها. عقدك قد يمنح أكثر.',
+            ),
+          ]);
+        },
+      'qa_annual' => () {
+          final w = annualLeaveWeeksQatar(years);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            NumField(label: 'الأجر الأساسي', value: basic, onChanged: (v) => setState(() => _basic = v)),
+            dates(),
+            _result('إجازتك السنوية (الحد الأدنى)', w == 0 ? 'لا تستحق بعد' : '$w أسابيع',
+                note: w == 0
+                    ? 'تُستحق بعد إتمام سنة خدمة كاملة.'
+                    : 'مدة الخدمة ${years.toStringAsFixed(1)} سنة · 3 أسابيع لأقل من 5 سنوات و4 بعدها. بدل الإجازة غير المستخدمة يُحسب على الأساسي: ${money(basic / 30 * 7 * w)} ${activeCountry.currency}'),
+          ]);
+        },
+      'qa_sick' => () {
+          final s = sickPayQatar(_sickDays.round(), wage);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            wageField,
+            SliderRow(
+              label: 'أيام الإجازة المرضية (بعد 3 أشهر خدمة)',
+              value: _sickDays,
+              min: 1,
+              max: 120,
+              divisions: 119,
+              display: '${_sickDays.round()} يوم',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _sickDays = v),
+            ),
+            _result(
+              'أجرك عن هذه الأيام',
+              '${money(s.pay)} ${activeCountry.currency}',
+              note: '${s.fullDays} بأجر كامل · ${s.threeQuarterDays} بنصف الأجر · ${s.unpaidDays} دون أجر'
+                  '${s.beyondDays > 0 ? ' · ${s.beyondDays} يومًا بعد الأسبوع 12 (يجوز إنهاء العقد)' : ''}',
+            ),
+          ]);
+        },
+      'qa_notice' => () {
+          final m = noticeMonthsQatar(years);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            dates(),
+            NumField(label: 'الأجر الأساسي', value: basic, onChanged: (v) => setState(() => _basic = v)),
+            _result('مهلة الإشعار', m == 1 ? 'شهر واحد' : 'شهران',
+                note: 'بعد انتهاء التجربة: شهر خلال أول سنتين، وشهران بعدهما (المادة 49). '
+                    'من ينهي العقد دون إشعار يدفع للطرف الآخر الأجر الأساسي عن المهلة أو ما تبقى منها: ${money(basic * m)} ${activeCountry.currency}'),
+          ]);
+        },
+      'qa_overtime' => () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            NumField(label: 'الأجر الأساسي', value: basic, onChanged: (v) => setState(() => _basic = v)),
+            SliderRow(
+              label: 'ساعات إضافية عادية',
+              value: _hours,
+              min: 0,
+              max: 100,
+              divisions: 100,
+              display: '${_hours.round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _hours = v),
+            ),
+            SliderRow(
+              label: 'منها بين 9 مساءً و3 فجرًا (لغير المناوبات)',
+              value: math.min(_night, _hours),
+              min: 0,
+              max: 100,
+              divisions: 100,
+              display: '${math.min(_night, _hours).round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _night = v),
+            ),
+            SliderRow(
+              label: 'ساعات يوم الجمعة (دون يوم بديل)',
+              value: _rest,
+              min: 0,
+              max: 60,
+              divisions: 60,
+              display: '${_rest.round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _rest = v),
+            ),
+            _result(
+              'أجر العمل الإضافي (الحد الأدنى)',
+              '${money(overtimePayQatar(basicWage: basic, dayHours: _hours - math.min(_night, _hours), nightHours: math.min(_night, _hours), restDayHours: _rest, dailyHours: salary?.dailyHours ?? 8))} ${activeCountry.currency}',
+              note: 'أجر الساعة الأساسي (الأساسي ÷ 30 ÷ ${trimNum(salary?.dailyHours ?? 8)}) + 25%، والليلي + 50%، ويوم الراحة الأساسي + 150%.',
+            ),
+          ]),
+      'qa_probation' => () {
+          final end = probationEndUae(start, _probMonths.round());
+          const notes = [
+            'إنهاء صاحب العمل لعدم صلاحية العامل: إشعار قبل شهر على الأقل.',
+            'الانتقال لصاحب عمل آخر: إشعار كتابي قبل شهر على الأقل.',
+            'الاستقالة لمغادرة الدولة: المهلة المتفق عليها، بحد أقصى شهرين.',
+          ];
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton(
+              onPressed: () async {
+                final d = await _pick(start);
+                if (d != null) setState(() => _start = d);
+              },
+              child: Text('بداية العمل: ${dayMonth(start)} ${start.year}'),
+            ),
+            SliderRow(
+              label: 'مدة التجربة في عقدك',
+              value: _probMonths,
+              min: 1,
+              max: 6,
+              divisions: 5,
+              display: '${_probMonths.round()} ${_probMonths.round() <= 2 ? 'شهر' : 'أشهر'}',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _probMonths = v),
+            ),
+            _result('تنتهي التجربة في', '${fullDate(end)} ${end.year}', note: 'لا تزيد على 6 أشهر، ولا يجوز تعيين العامل تحت التجربة أكثر من مرة لدى نفس صاحب العمل.'),
+            const SizedBox(height: 10),
+            Segmented(labels: const ['إنهاء', 'انتقال', 'مغادرة'], index: _probCase, onChanged: (i) => setState(() => _probCase = i)),
+            const SizedBox(height: 8),
+            Text(notes[_probCase], style: TextStyle(fontSize: 13, color: context.pal.sub, height: 1.6)),
+          ]);
+        },
       _ => () => const SizedBox.shrink(),
     };
 

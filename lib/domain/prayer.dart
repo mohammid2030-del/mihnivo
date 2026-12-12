@@ -40,8 +40,18 @@ class OfficialTimetable {
   final Map<String, ({DateTime start, int days, String t, String area})> cities;
   const OfficialTimetable(this.source, this.url, this.fetchedAt, this.cities);
 
-  /// الجدول المحمّل للإمارات (يُحمّل عند تشغيل التطبيق).
-  static OfficialTimetable? ae;
+  /// الجداول الرسمية المحمّلة لكل دولة (تُحمّل عند تشغيل التطبيق).
+  static final Map<String, OfficialTimetable> loaded = {};
+
+  /// الدول التي لا نعرض فيها إلا الجدول الرسمي.
+  static const officialOnly = {'AE', 'QA'};
+
+  static OfficialTimetable? of(String country) => loaded[country];
+
+  static OfficialTimetable? get ae => loaded['AE'];
+  static set ae(OfficialTimetable? v) => v == null ? loaded.remove('AE') : loaded['AE'] = v;
+  static OfficialTimetable? get qa => loaded['QA'];
+  static set qa(OfficialTimetable? v) => v == null ? loaded.remove('QA') : loaded['QA'] = v;
 
   factory OfficialTimetable.parse(String raw) {
     final j = jsonDecode(raw) as Map<String, dynamic>;
@@ -120,8 +130,9 @@ double _julian(int y, int m, int d) {
 
 DayPrayers prayersFor(DateTime day, City city) {
   // الإمارات: الجدول الرسمي فقط. خارج الجدول لا نعرض أوقاتًا محسوبة.
-  if (city.country == 'AE') {
-    return OfficialTimetable.ae?.dayFor(day, city) ?? DayPrayers(DateTime(day.year, day.month, day.day), const [], official: true);
+  if (OfficialTimetable.officialOnly.contains(city.country)) {
+    return OfficialTimetable.of(city.country)?.dayFor(day, city) ??
+        DayPrayers(DateTime(day.year, day.month, day.day), const [], official: true);
   }
   final jd = _julian(day.year, day.month, day.day) - city.lng / (15 * 24);
   final lat = city.lat;
@@ -178,10 +189,10 @@ PrayerTime? nextPrayer(DateTime now, City city) {
 
 /// وصف مصدر المواقيت للمدينة.
 String prayerSourceLabel(City city) {
-  if (city.country != 'AE') return 'تقويم أم القرى · يُحسب على جهازك';
-  final tt = OfficialTimetable.ae;
+  if (!OfficialTimetable.officialOnly.contains(city.country)) return 'تقويم أم القرى · يُحسب على جهازك';
+  final tt = OfficialTimetable.of(city.country);
   if (tt == null || !tt.covers(city)) return 'لا يتوفر جدول رسمي';
-  return 'جدول الهيئة العامة للشؤون الإسلامية والأوقاف';
+  return 'الجدول الرسمي: ${tt.source}';
 }
 
 /// الصلوات التي تقع بين وقتين (للمناوبات).

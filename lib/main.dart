@@ -14,9 +14,11 @@ import 'state/providers.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // جدول مواقيت الصلاة الرسمي للإمارات (الهيئة العامة للشؤون الإسلامية والأوقاف والزكاة)
-  try {
-    OfficialTimetable.ae = OfficialTimetable.parse(await rootBundle.loadString('assets/prayer/ae.json'));
-  } catch (_) {}
+  for (final cc in OfficialTimetable.officialOnly) {
+    try {
+      OfficialTimetable.loaded[cc] = OfficialTimetable.parse(await rootBundle.loadString('assets/prayer/${cc.toLowerCase()}.json'));
+    } catch (_) {}
+  }
   runApp(const ProviderScope(child: MihnivoApp()));
 }
 

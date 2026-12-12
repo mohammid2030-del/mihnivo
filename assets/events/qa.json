@@ -1,0 +1,92 @@
+{
+ "version": 1,
+ "country": "QA",
+ "updatedAt": "2026-12-12",
+ "note": "كل فعالية لها مصدر. «رسمي» يعني موقع الجهة المنظمة أو موقعًا حكوميًا، و«خبر» يعني تقريرًا صحفيًا ينقل إعلان الجهة المنظمة. الأوقات تُعرض فقط إذا أعلنتها الجهة المنظمة.",
+ "events": [
+  {
+   "id": "art-basel-qatar-2027",
+   "title": "آرت بازل قطر 2027",
+   "kind": "exhibition",
+   "sector": "culture",
+   "city": "الدوحة",
+   "venue": null,
+   "organizer": "آرت بازل",
+   "start": "2027-01-28",
+   "end": "2027-01-30",
+   "hours": null,
+   "status": "scheduled",
+   "previous": null,
+   "note": "معرض فني دولي في الدوحة.",
+   "source": {
+    "url": "https://www.artbasel.com/qatar/concept?lang=zh_CN",
+    "label": "الموقع الرسمي لآرت بازل",
+    "kind": "official"
+   },
+   "verifiedAt": "2026-12-12"
+  },
+  {
+   "id": "web-summit-qatar-2027",
+   "title": "قمة الويب قطر 2027 (Web Summit Qatar)",
+   "kind": "conference",
+   "sector": "tech",
+   "city": "الدوحة",
+   "venue": "مركز الدوحة للمعارض والمؤتمرات",
+   "organizer": "اللجنة المنظمة الدائمة لقمة الويب ومكتب الاتصال الحكومي",
+   "start": "2027-01-31",
+   "end": "2027-02-03",
+   "hours": null,
+   "status": "scheduled",
+   "previous": null,
+   "note": "النسخة الرابعة، بمشاركة أكثر من 70 شريكًا عالميًا.",
+   "source": {
+    "url": "https://www.gco.gov.qa/en/media-centre/top-news/permanent-web-summit-organising-committee-advances-preparations-for-2027-edition/",
+    "label": "مكتب الاتصال الحكومي",
+    "kind": "official"
+   },
+   "verifiedAt": "2026-12-12"
+  },
+  {
+   "id": "djwe-2027",
+   "title": "معرض الدوحة للمجوهرات والساعات (الدورة 23)",
+   "kind": "exhibition",
+   "sector": "tourism",
+   "city": "الدوحة",
+   "venue": "مركز الدوحة للمعارض والمؤتمرات",
+   "organizer": "قطر للسياحة",
+   "start": "2027-04-26",
+   "end": "2027-05-01",
+   "hours": null,
+   "status": "scheduled",
+   "previous": null,
+   "note": "أُقيمت دورة 2026 من 28 سبتمبر إلى 3 أكتوبر.",
+   "source": {
+    "url": "https://www.zawya.com/en/press-release/events-conferences/doha-jewellery-watches-exhibition-2026-successfully-concludes-22nd-edition-and-announces-2027-dates-1499164",
+    "label": "بيان صحفي لقطر للسياحة (زاوية)",
+    "kind": "news"
+   },
+   "verifiedAt": "2026-12-12"
+  },
+  {
+   "id": "qef-2027",
+   "title": "منتدى قطر الاقتصادي 2027",
+   "kind": "forum",
+   "sector": "finance",
+   "city": "الدوحة",
+   "venue": null,
+   "organizer": "بلومبرغ",
+   "start": "2027-04-27",
+   "end": "2027-04-29",
+   "hours": null,
+   "status": "scheduled",
+   "previous": null,
+   "note": "الحضور بدعوة يُطلب من موقع المنتدى.",
+   "source": {
+    "url": "https://www.qatarliving.com/en/article/qatar-economic-forum-returns-to-doha-from-april-27-29-2027",
+    "label": "قطر ليفينج",
+    "kind": "news"
+   },
+   "verifiedAt": "2026-12-12"
+  }
+ ]
+}

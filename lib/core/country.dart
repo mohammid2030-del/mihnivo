@@ -7,6 +7,9 @@ enum OvertimeRule {
 
   /// الإمارات (المادة 19): أجر الساعة الأساسي + 25%، ويوم الراحة: الأساسي + 50%.
   uae,
+
+  /// قطر (المادتان 74 و75): أجر الساعة الأساسي + 25%، ويوم الراحة: الأساسي + 150%.
+  qatar,
 }
 
 class Country {
@@ -53,6 +56,7 @@ class Country {
   /// هل الرابط من الجهات الحكومية الرسمية لهذه الدولة؟ (يُرفض أي محتوى نظامي من غيرها)
   bool isOfficialHost(String host) => switch (code) {
         'AE' => host.endsWith('.gov.ae') || host == 'u.ae' || host == 'government.ae' || host == 'beta.government.ae',
+        'QA' => host.endsWith('.gov.qa') || host == 'almeezan.qa' || host == 'www.almeezan.qa',
         _ => host.endsWith('.gov.sa'),
       };
 }
@@ -100,7 +104,29 @@ const uae = Country(
   tzLabel: 'بتوقيت الإمارات',
 );
 
-const countries = [saudiArabia, uae];
+const qatar = Country(
+  code: 'QA',
+  name: 'قطر',
+  currency: 'ر.ق',
+  currencyName: 'ريال قطري',
+  usdPeg: 3.64,
+  defaultWorkdays: {7, 1, 2, 3, 4},
+  rightsAsset: 'assets/rights/qa.json',
+  eventsAsset: 'assets/events/qa.json',
+  lawLabel: 'قانون العمل القطري رقم 14 لسنة 2004',
+  overtime: OvertimeRule.qatar,
+  pensionLabels: ['غير مشترك', 'مواطن 7%'],
+  pensionRates: [0.0, 0.07],
+  pensionName: 'التأمينات الاجتماعية',
+  overtimeNote: 'حسب المادة 74: أجر الساعة الأساسي + 25%، وفي يوم الراحة (المادة 75) الأساسي + 150% إن لم يُمنح يوم بديل. '
+      'العمل بين 9 مساءً و3 فجرًا يُستحق عنه 50% لغير العاملين بنظام المناوبات، ولا يُفصل هنا تلقائيًا.',
+  ramadanNote: 'ساعات العمل في رمضان 6 ساعات يوميًا و36 ساعة أسبوعيًا.',
+  defaultCity: 'الدوحة',
+  tz: 3,
+  tzLabel: 'بتوقيت الدوحة',
+);
+
+const countries = [saudiArabia, uae, qatar];
 
 Country countryByCode(String? code) => countries.firstWhere((c) => c.code == code, orElse: () => saudiArabia);
 

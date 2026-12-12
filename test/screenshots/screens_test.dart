@@ -103,14 +103,16 @@ class FakePrefs extends PrefsNotifier {
 }
 
 class FakeSalary extends SalaryNotifier {
-  FakeSalary([this.uae = false]);
-  final bool uae;
+  FakeSalary([this.variant = 0]);
+  final int variant;
   @override
   Future<SalaryState> build() async {
     final last = DateTime(today.year, today.month - 1);
     return SalaryState(
-      uae
+      variant == 3
           ? const SalaryConfig(basic: 9000, housing: 3500, transport: 800, gosiMode: 0, payday: 27, country: 'AE')
+          : variant == 4
+          ? const SalaryConfig(basic: 10000, housing: 4000, transport: 1000, gosiMode: 0, payday: 27, country: 'QA')
           : const SalaryConfig(basic: 11000, housing: 2750, transport: 1100, gosiMode: 1, payday: 27),
       {
         '${last.year}-${last.month.toString().padLeft(2, '0')}': 13409.38,
@@ -332,8 +334,8 @@ class FakeGeoLog extends GeoLogNotifier {
 }
 
 Widget app(Widget home, {required bool dark, int variant = 0}) {
-  // variant 3 = وضع الإمارات
-  activeCountry = variant == 3 ? uae : saudiArabia;
+  // variant 3 = وضع الإمارات، 4 = وضع قطر
+  activeCountry = variant == 3 ? uae : (variant == 4 ? qatar : saudiArabia);
   return _app(home, dark: dark, variant: variant);
 }
 
@@ -343,8 +345,8 @@ Widget _app(Widget home, {required bool dark, int variant = 0}) => ProviderScope
         attendanceProvider.overrideWith(FakeAttendance.new),
         prefsProvider.overrideWith(() => FakePrefs(variant == 1
             ? Prefs(themeMode: dark ? 0 : 1, hideHome: true, homeOrder: const ['tip', 'week', 'pay', 'next'], homeHidden: const ['next'])
-            : Prefs(themeMode: dark ? 0 : 1, country: variant == 3 ? 'AE' : 'SA', cityIndex: variant == 3 ? cityIndexByName('دبي') : 0))),
-        salaryProvider.overrideWith(() => FakeSalary(variant == 3)),
+            : Prefs(themeMode: dark ? 0 : 1, country: activeCountry.code, cityIndex: cityIndexByName(activeCountry.defaultCity)))),
+        salaryProvider.overrideWith(() => FakeSalary(variant)),
         leavesProvider.overrideWith(FakeLeaves.new),
         plannerProvider.overrideWith(FakePlanner.new),
         vaultProvider.overrideWith(FakeVault.new),
@@ -364,7 +366,7 @@ Widget _app(Widget home, {required bool dark, int variant = 0}) => ProviderScope
         geoStateProvider.overrideWith(() => FakeGeoState(variant == 2)),
         geoLogProvider.overrideWith(FakeGeoLog.new),
         eventsPrefsProvider.overrideWith(FakeEventsPrefs.new),
-        bundledEventsProvider.overrideWith((ref) async => EventsPack.parse(File(variant == 3 ? 'assets/events/ae.json' : 'assets/events/sa.json').readAsStringSync())),
+        bundledEventsProvider.overrideWith((ref) async => EventsPack.parse(File('assets/events/${activeCountry.code.toLowerCase()}.json').readAsStringSync())),
         eventsAgentProvider.overrideWith((ref) {}),
         marketDataProvider.overrideWith((ref) async => MarketData(GoldPrice(455.20, fixedNow.subtract(const Duration(minutes: 5))), fixedNow)),
       ],
@@ -384,10 +386,14 @@ Widget _app(Widget home, {required bool dark, int variant = 0}) => ProviderScope
 
 final rightsPack = RightsPack.parse(File('assets/rights/sa.json').readAsStringSync());
 final rightsPackAe = RightsPack.parse(File('assets/rights/ae.json').readAsStringSync());
+final rightsPackQa = RightsPack.parse(File('assets/rights/qa.json').readAsStringSync());
 
 void main() {
   setUpAll(loadFonts);
   OfficialTimetable.ae = OfficialTimetable.parse(File('assets/prayer/ae.json').readAsStringSync());
+  if (File('assets/prayer/qa.json').existsSync()) {
+    OfficialTimetable.qa = OfficialTimetable.parse(File('assets/prayer/qa.json').readAsStringSync());
+  }
 
   final screens = <String, (Widget, double)>{
     '01_home': (const Shell(), 844),
@@ -439,6 +445,12 @@ void main() {
     '47_ae_schedule': (const Scaffold(body: ScheduleScreen()), 1300),
     '48_ae_events': (const EventsScreen(), 1900),
     '49_ae_prayer': (const PrayerScreen(), 1000),
+    '50_qa_salary': (const Scaffold(body: SalaryScreen()), 1300),
+    '51_qa_rights': (const RightsScreen(), 1500),
+    '52_qa_rights_overtime': (Builder(builder: (_) => RightTopicScreen(pack: rightsPackQa, topic: rightsPackQa.topics.firstWhere((t) => t.id == 'overtime'))), 1700),
+    '53_qa_schedule': (const Scaffold(body: ScheduleScreen()), 1300),
+    '54_qa_events': (const EventsScreen(), 1700),
+    '55_qa_prayer': (const PrayerScreen(), 1000),
   };
 
   for (final dark in [true, false]) {
@@ -448,7 +460,7 @@ void main() {
         tester.view.physicalSize = Size(390 * 2, e.value.$2 * 2);
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(app(e.value.$1, dark: dark, variant: e.key == '21_home_hidden_money' ? 1 : (e.key == '41_home_geo_away' ? 2 : (e.key.contains('_ae_') ? 3 : 0))));
+        await tester.pumpWidget(app(e.value.$1, dark: dark, variant: e.key == '21_home_hidden_money' ? 1 : (e.key == '41_home_geo_away' ? 2 : (e.key.contains('_ae_') ? 3 : (e.key.contains('_qa_') ? 4 : 0)))));
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 200));
         }

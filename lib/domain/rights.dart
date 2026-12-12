@@ -180,3 +180,43 @@ DateTime probationEndUae(DateTime start, int months) {
   final m = months.clamp(1, 6);
   return DateTime(start.year, start.month + m, start.day).subtract(const Duration(days: 1));
 }
+
+// ======================= قطر (قانون العمل رقم 14 لسنة 2004 وتعديلاته) =======================
+
+/// مكافأة نهاية الخدمة (المادة 54): لا تقل عن أجر 3 أسابيع (21 يومًا) من آخر أجر أساسي عن كل سنة
+/// بعد إتمام سنة كاملة، وأجزاء السنة بنسبتها. أجر اليوم = الأساسي ÷ 30. هذا هو الحد الأدنى، وقد يمنح العقد أكثر.
+EosResult endOfServiceQatar({required double basic, required DateTime start, required DateTime end}) {
+  final days = end.difference(start).inDays.clamp(0, 100000);
+  final years = days / 365;
+  if (years < 1) return EosResult(years, 0, 1);
+  return EosResult(years, basic / 30 * 21 * years, 1);
+}
+
+/// الإجازة السنوية (المادة 79) بعد سنة خدمة: 3 أسابيع على الأقل إن قلّت الخدمة عن 5 سنوات، و4 أسابيع بعدها.
+/// تُعاد بالأسابيع.
+int annualLeaveWeeksQatar(double serviceYears) {
+  if (serviceYears < 1) return 0;
+  return serviceYears >= 5 ? 4 : 3;
+}
+
+/// الإجازة المرضية (المادة 82) بعد 3 أشهر خدمة: أسبوعان بأجر كامل، ثم 4 أسابيع بنصف الأجر، ثم دون أجر
+/// حتى نهاية الأسبوع الثاني عشر. أجر اليوم = الأجر ÷ 30. الحقل الثاني في SickPay هنا «نصف الأجر».
+SickPay sickPayQatar(int days, double monthlyWage) {
+  final d = math.max(0, days);
+  final full = math.min(d, 14);
+  final half = math.min(math.max(0, d - 14), 28);
+  final unpaid = math.min(math.max(0, d - 42), 42);
+  final beyond = math.max(0, d - 84);
+  final daily = monthlyWage / 30;
+  return SickPay(full, half, unpaid, beyond, full * daily + half * daily * 0.5);
+}
+
+/// مهلة الإشعار بعد التجربة (المادة 49): شهر في أول سنتين، وشهران بعدهما.
+int noticeMonthsQatar(double serviceYears) => serviceYears > 2 ? 2 : 1;
+
+/// العمل الإضافي (المادتان 74 و75): أجر الساعة الأساسي + 25%، ومن 9 مساءً إلى 3 فجرًا + 50% (لغير المناوبات)،
+/// ويوم الراحة إن لم يُمنح يوم بديل: الأجر الأساسي + 150%.
+double overtimePayQatar({required double basicWage, double dayHours = 0, double nightHours = 0, double restDayHours = 0, double dailyHours = 8}) {
+  final h = basicWage / 30 / dailyHours;
+  return h * (1.25 * dayHours + 1.5 * nightHours + 2.5 * restDayHours);
+}
