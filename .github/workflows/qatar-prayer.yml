@@ -1,0 +1,32 @@
+name: Fetch official Qatar prayer times (Awqaf)
+
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: 'Years, space separated'
+        required: true
+        default: '2026 2027'
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch
+        run: |
+          mkdir -p assets/prayer
+          python3 ci/fetch_qatar.py ${{ github.event.inputs.years }}
+      - name: Commit
+        run: |
+          git config user.name "Mohammed"
+          git config user.email "mohammid2030-del@users.noreply.github.com"
+          git add assets/prayer/qa.json
+          git commit -m "Official Qatar prayer times from Ministry of Awqaf [skip ci]" || echo "no changes"
+          git push
