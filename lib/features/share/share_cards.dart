@@ -297,8 +297,10 @@ class _CardBackground extends CustomPainter {
         final rnd = math.Random(3);
         for (var i = 0; i < 6; i++) {
           // في الثلث العلوي فقط وبعيدًا عن الشعار، حتى لا تغطي النص
-          final cx = s.width * (0.08 + rnd.nextDouble() * 0.55), cy = s.height * 0.12 + math.min(s.height * 0.22, s.width * 0.3) * rnd.nextDouble();
-          final a = s.width * (0.04 + rnd.nextDouble() * 0.05);
+          // في الجهة اليسرى أسفل الترويسة (النص عربي ومحاذى لليمين)
+          final band = math.min(s.height * 0.22, s.width * 0.32);
+          final cx = s.width * (0.1 + rnd.nextDouble() * 0.28), cy = s.width * 0.2 + band * rnd.nextDouble();
+          final a = s.width * (0.04 + rnd.nextDouble() * 0.045);
           _cube(canvas, Offset(cx, cy), a, p, 0.25 + rnd.nextDouble() * 0.5);
         }
         canvas.drawRect(
