@@ -8,6 +8,7 @@ import '../data/database.dart';
 import '../data/extra_models.dart';
 import '../data/models.dart';
 import '../domain/payroll.dart';
+import '../domain/ready.dart';
 
 /// قاعدة البيانات (تُفتح مرة واحدة).
 final databaseProvider = FutureProvider<AppDatabase>((ref) => AppDatabase.open());
@@ -66,6 +67,9 @@ class ProfileNotifier extends AsyncNotifier<Profile> {
     ref.invalidate(leavesProvider);
     ref.invalidate(plannerProvider);
     ref.invalidate(vaultProvider);
+    ref.invalidate(sleepProvider);
+    ref.invalidate(readyProvider);
+    ref.invalidate(uiProvider);
     state = const AsyncData(Profile(name: ''));
   }
 }
@@ -88,22 +92,131 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
     return null;
   }
 
-  Future<void> toggle() async {
-    final db = await ref.read(databaseProvider.future);
-    final open = openRecord;
-    final now = DateTime.now();
-    if (open == null) {
-      await db.checkIn(now);
-    } else {
-      await db.checkOut(open.id, now);
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function(AppDatabase db) op) async {
+    if (_busy) return; // يمنع الضغط المزدوج
+    _busy = true;
+    try {
+      final db = await ref.read(databaseProvider.future);
+      await op(db);
+      ref.invalidateSelf();
+      await future;
+    } finally {
+      _busy = false;
     }
-    ref.invalidateSelf();
-    await future;
   }
+
+  /// يسجل الحضور، أو الانصراف إذا كان هناك حضور مفتوح. يعيد السجل المُغلق عند الانصراف.
+  Future<AttendanceRecord?> toggle() async {
+    final open = openRecord;
+    await _run((db) async {
+      if (open == null) {
+        await db.checkIn(DateTime.now());
+      } else {
+        await db.checkOut(open.id, DateTime.now());
+      }
+    });
+    if (open == null) return null;
+    for (final r in state.valueOrNull ?? const <AttendanceRecord>[]) {
+      if (r.id == open.id) return r;
+    }
+    return null;
+  }
+
+  Future<void> checkOutAt(int id, DateTime at) => _run((db) => db.checkOut(id, at));
+  Future<void> startBreak() async {
+    final open = openRecord;
+    if (open != null) await _run((db) => db.startBreak(open.id, DateTime.now()));
+  }
+
+  Future<void> endBreak() async {
+    final open = openRecord;
+    if (open != null) await _run((db) => db.endBreak(open.id, DateTime.now()));
+  }
+
+  Future<void> edit(int id, DateTime checkIn, DateTime? checkOut) => _run((db) => db.updateRecord(id, checkIn, checkOut));
+  Future<void> addManual(DateTime checkIn, DateTime checkOut) => _run((db) => db.addManual(checkIn, checkOut));
+  Future<void> remove(int id) => _run((db) => db.deleteRecord(id));
 }
 
 final attendanceProvider =
     AsyncNotifierProvider<AttendanceNotifier, List<AttendanceRecord>>(AttendanceNotifier.new);
+
+// ---------------- النوم ----------------
+
+class SleepNotifier extends AsyncNotifier<List<SleepRecord>> {
+  @override
+  Future<List<SleepRecord>> build() async {
+    final db = await ref.watch(databaseProvider.future);
+    return db.sleepSince(DateTime.now().subtract(const Duration(days: 90)));
+  }
+
+  Future<void> add(DateTime start, DateTime end) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.addSleep(start, end);
+    ref.invalidateSelf();
+  }
+
+  Future<void> remove(int id) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.deleteSleep(id);
+    ref.invalidateSelf();
+  }
+}
+
+final sleepProvider = AsyncNotifierProvider<SleepNotifier, List<SleepRecord>>(SleepNotifier.new);
+
+// ---------------- استعد لدوامك ----------------
+
+class ReadyNotifier extends JsonNotifier<ReadyConfig> {
+  @override
+  String get key => 'ready';
+  @override
+  ReadyConfig get empty => const ReadyConfig();
+  @override
+  ReadyConfig fromJson(Map<String, dynamic> j) => ReadyConfig.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(ReadyConfig v) => v.toJson();
+}
+
+final readyProvider = AsyncNotifierProvider<ReadyNotifier, ReadyConfig>(ReadyNotifier.new);
+
+// ---------------- المفضلة وآخر المستخدم ----------------
+
+class UiState {
+  final List<String> favorites;
+  final List<String> recent;
+  const UiState({this.favorites = const [], this.recent = const []});
+}
+
+class UiNotifier extends JsonNotifier<UiState> {
+  @override
+  String get key => 'ui';
+  @override
+  UiState get empty => const UiState();
+  @override
+  UiState fromJson(Map<String, dynamic> j) => UiState(
+        favorites: (j['f'] as List? ?? []).cast<String>(),
+        recent: (j['r'] as List? ?? []).cast<String>(),
+      );
+  @override
+  Map<String, dynamic> toJson(UiState v) => {'f': v.favorites, 'r': v.recent};
+
+  Future<void> toggleFavorite(String id) {
+    final s = current;
+    final f = s.favorites.contains(id) ? (s.favorites.where((x) => x != id).toList()) : [...s.favorites, id];
+    return save(UiState(favorites: f, recent: s.recent));
+  }
+
+  Future<void> opened(String id) {
+    final s = current;
+    final r = [id, ...s.recent.where((x) => x != id)].take(6).toList();
+    return save(UiState(favorites: s.favorites, recent: r));
+  }
+}
+
+final uiProvider = AsyncNotifierProvider<UiNotifier, UiState>(UiNotifier.new);
 
 // ---------------- التفضيلات ----------------
 

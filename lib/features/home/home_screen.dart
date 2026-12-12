@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
@@ -7,12 +6,13 @@ import '../../core/theme.dart';
 import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../domain/leave_optimizer.dart';
+import '../../domain/live.dart';
 import '../../domain/payroll.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../leaves/leaves_screen.dart';
-import '../settings/settings_screen.dart';
+import '../live/live_screen.dart';
 
 // الاقتراحات تُحسب مرة لكل يوم/تغيير بدل كل ثانية.
 Object? _ideasKey;
@@ -56,9 +56,14 @@ class HomeScreen extends ConsumerWidget {
             : ('خارج الدوام', p.sub);
 
     // الحلقة
+    final live = open == null ? null : liveState(open, pattern, salary, now);
     String ringLabel = 'لا يوجد دوام', ringValue = '—';
     double progress = 0;
-    if (cur != null) {
+    if (live != null) {
+      ringLabel = open!.onBreak ? 'استراحة' : (live.finished ? 'إضافي' : 'متبقي');
+      ringValue = live.finished ? hms(live.overtime) : hms(live.remainingAt(now));
+      progress = live.progress;
+    } else if (cur != null) {
       ringLabel = 'متبقي';
       ringValue = hms(cur.end.difference(now));
       progress = now.difference(cur.start).inSeconds / cur.length.inSeconds;
@@ -119,19 +124,31 @@ class HomeScreen extends ConsumerWidget {
                 ]),
               ),
               Pill(statusText, color: statusColor, dot: true),
-              const SizedBox(width: 8),
-              SquareButton(
-                icon: Icons.settings_outlined,
-                label: 'الإعدادات',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
-              ),
             ]),
+            if (live != null && live.forgotCheckout(now)) ...[
+              const SizedBox(height: 12),
+              GlassCard(
+                radius: 20,
+                color: AppColors.amber.withAlpha(26),
+                borderColor: AppColors.amber.withAlpha(90),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveScreen())),
+                child: Row(children: [
+                  const Icon(Icons.warning_amber_rounded, color: AppColors.amber),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text('يبدو أنك نسيت تسجيل الانصراف (${fullDate(open!.checkIn)}). اضغط للتصحيح.',
+                        style: TextStyle(fontSize: 13, color: p.amberSoft, height: 1.5)),
+                  ),
+                ]),
+              ),
+            ],
             const SizedBox(height: 14),
 
-            // بطاقة الدوام
+            // بطاقة الدوام (تفتح الدوام المباشر)
             GlassCard(
               padding: const EdgeInsets.all(18),
               radius: 24,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveScreen())),
               child: Row(children: [
                 ProgressRing(
                   progress: progress,
@@ -167,10 +184,7 @@ class HomeScreen extends ConsumerWidget {
                         minimumSize: const Size.fromHeight(44),
                         backgroundColor: open != null ? (p.dark ? const Color(0xFF1E2C4A) : const Color(0xFF0E1A33)) : AppColors.blue,
                       ),
-                      onPressed: () {
-                        HapticFeedback.mediumImpact();
-                        ref.read(attendanceProvider.notifier).toggle();
-                      },
+                      onPressed: () => checkInOrOut(context, ref),
                       child: Text(open != null ? 'تسجيل الانصراف' : 'تسجيل الحضور', style: const TextStyle(fontSize: 14)),
                     ),
                   ]),

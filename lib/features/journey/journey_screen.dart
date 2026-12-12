@@ -25,7 +25,8 @@ class _Badge {
 }
 
 class JourneyScreen extends ConsumerStatefulWidget {
-  const JourneyScreen({super.key});
+  const JourneyScreen({super.key, this.standalone = false});
+  final bool standalone;
   @override
   ConsumerState<JourneyScreen> createState() => _JourneyScreenState();
 }
@@ -208,12 +209,20 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
       ]),
     );
 
-    return Stack(children: [
+    final page = Stack(children: [
       SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.only(bottom: 110),
+          padding: EdgeInsets.only(bottom: widget.standalone ? 32 : 110),
           children: [
+            if (widget.standalone)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SquareButton(icon: Icons.arrow_back, label: 'رجوع', onTap: () => Navigator.of(context).maybePop()),
+                ),
+              ),
             RepaintBoundary(key: _shotKey, child: card),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -228,6 +237,7 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
         ),
       ),
     ]);
+    return widget.standalone ? Scaffold(body: page) : page;
   }
 
   static String _fmtInt(int v) => v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');

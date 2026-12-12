@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../services/notifications.dart';
 import 'home/home_screen.dart';
-import 'journey/journey_screen.dart';
+import 'hubs/life_hub.dart';
+import 'hubs/more_hub.dart';
 import 'salary/salary_screen.dart';
 import 'schedule/schedule_screen.dart';
 
-/// الهيكل الرئيسي مع الشريط السفلي العائم (الرئيسية، الدوام، الراتب، رحلتي).
+/// الهيكل الرئيسي مع الشريط السفلي العائم (الرئيسية، دوامي، مالي، حياتي، المزيد).
 class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
   @override
@@ -20,14 +21,16 @@ class _ShellState extends ConsumerState<Shell> {
 
   static const _tabs = [
     (Icons.home_outlined, Icons.home_rounded, 'الرئيسية'),
-    (Icons.calendar_month_outlined, Icons.calendar_month, 'الدوام'),
-    (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'الراتب'),
-    (Icons.star_outline_rounded, Icons.star_rounded, 'رحلتي'),
+    (Icons.calendar_month_outlined, Icons.calendar_month, 'دوامي'),
+    (Icons.account_balance_wallet_outlined, Icons.account_balance_wallet, 'مالي'),
+    (Icons.spa_outlined, Icons.spa, 'حياتي'),
+    (Icons.grid_view_outlined, Icons.grid_view_rounded, 'المزيد'),
   ];
 
   @override
   Widget build(BuildContext context) {
     ref.watch(notificationSyncProvider); // يعيد جدولة الإشعارات عند أي تغيير
+    ref.watch(liveNotificationProvider); // الإشعار المستمر أثناء الدوام
     final p = context.pal;
     return Scaffold(
       extendBody: true,
@@ -37,7 +40,8 @@ class _ShellState extends ConsumerState<Shell> {
           HomeScreen(onOpenTab: (i) => setState(() => _index = i)),
           const ScheduleScreen(),
           const SalaryScreen(),
-          const JourneyScreen(),
+          const LifeHub(),
+          const MoreHub(),
         ],
       ),
       bottomNavigationBar: SafeArea(

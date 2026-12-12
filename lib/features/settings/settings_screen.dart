@@ -13,14 +13,9 @@ import '../../core/theme.dart';
 import '../../services/secure_files.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
-import '../leaves/leaves_screen.dart';
-import '../markets/markets_screen.dart';
 import '../onboarding/setup_screen.dart';
 import '../paywall/paywall_screen.dart';
-import '../planner/planner_screen.dart';
-import '../prayer/prayer_screen.dart';
 import '../salary/salary_setup_screen.dart';
-import '../vault/vault_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -175,14 +170,6 @@ class SettingsScreen extends ConsumerWidget {
                 onTap: () => _go(context, const SalarySetupScreen()),
               ),
               const ListRow(icon: Icons.public, label: 'نظام العمل', value: 'السعودية', last: true),
-            ]),
-            const SectionLabel('الأقسام'),
-            CardList(children: [
-              ListRow(icon: Icons.beach_access_outlined, label: 'الإجازات', onTap: () => _go(context, const LeavesScreen())),
-              ListRow(icon: Icons.mosque_outlined, label: 'الصلاة والدوام', onTap: () => _go(context, const PrayerScreen())),
-              ListRow(icon: Icons.pie_chart_outline, label: 'مخطط الراتب', onTap: () => _go(context, const PlannerScreen())),
-              ListRow(icon: Icons.show_chart, label: 'الأسواق والمال', onTap: () => _go(context, const MarketsScreen())),
-              ListRow(icon: Icons.lock_outline, label: 'الخزنة الآمنة', last: true, onTap: () => _go(context, const VaultScreen())),
             ]),
             const SectionLabel('المظهر واللغة'),
             GlassCard(

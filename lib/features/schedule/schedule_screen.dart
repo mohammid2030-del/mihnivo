@@ -8,10 +8,13 @@ import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../onboarding/setup_screen.dart';
+import '../live/live_mini_card.dart';
 import '../paywall/paywall_screen.dart';
+import '../registry.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
-  const ScheduleScreen({super.key});
+  const ScheduleScreen({super.key, this.standalone = false});
+  final bool standalone;
   @override
   ConsumerState<ScheduleScreen> createState() => _ScheduleScreenState();
 }
@@ -207,22 +210,29 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       );
     }
 
-    return GlowBackground(
+    final page = GlowBackground(
       left: -120,
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, widget.standalone ? 32 : 110),
           children: [
-            Row(children: [
-              const Expanded(child: Text('جدول الدوام', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
-              SquareButton(
-                icon: Icons.add,
+            ScreenHeader(
+              title: widget.standalone ? 'جدول الدوام' : 'دوامي',
+              back: widget.standalone,
+              trailing: SquareButton(
+                icon: Icons.edit_calendar_outlined,
                 label: 'تعديل نمط الدوام',
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SetupScreen(editing: true))),
               ),
-            ]),
+            ),
             const SizedBox(height: 12),
+            if (!widget.standalone) ...[
+              const LiveMiniCard(),
+              const SizedBox(height: 10),
+              FeatureGrid(items: [for (final id in const ['attendance', 'leaves', 'prayer', 'ready']) featureById(id)]),
+              const SizedBox(height: 14),
+            ],
             Segmented(labels: const ['أسبوع', 'شهر', 'سنة'], index: _view, onChanged: _setView),
             const SizedBox(height: 12),
             GlassCard(
@@ -317,6 +327,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         ),
       ),
     );
+    return widget.standalone ? Scaffold(body: page) : page;
   }
 
   Widget _legend(BuildContext context, Color c, String label) => Row(mainAxisSize: MainAxisSize.min, children: [

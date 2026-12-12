@@ -8,7 +8,7 @@ import '../../data/models.dart';
 import '../../domain/payroll.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
-import '../planner/planner_screen.dart';
+import '../registry.dart';
 import 'salary_setup_screen.dart';
 
 String monthKey(DateTime d) => '${d.year}-${two(d.month)}';
@@ -48,7 +48,8 @@ Future<void> askReceived(BuildContext context, WidgetRef ref, DateTime month) as
 }
 
 class SalaryScreen extends ConsumerStatefulWidget {
-  const SalaryScreen({super.key});
+  const SalaryScreen({super.key, this.standalone = false});
+  final bool standalone;
   @override
   ConsumerState<SalaryScreen> createState() => _SalaryScreenState();
 }
@@ -67,7 +68,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
     final records = ref.watch(attendanceProvider).valueOrNull ?? const <AttendanceRecord>[];
 
     if (config == null || pattern == null) {
-      return SafeArea(
+      final empty = SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(28, 24, 28, 110),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -88,6 +89,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
           ]),
         ),
       );
+      return widget.standalone ? Scaffold(appBar: AppBar(), body: empty) : empty;
     }
 
     final payday = nextPayday(now, config.payday);
@@ -118,17 +120,21 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                 ? ('أكثر بـ ${_m(lastDiff)} في ${arabicMonths[lastMonth.month - 1]}', AppColors.green)
                 : ('ناقص ${_m(-lastDiff)} في ${arabicMonths[lastMonth.month - 1]}', AppColors.amber);
 
-    return GlowBackground(
+    final page = GlowBackground(
       color: const Color(0xFFC9CED6),
       top: 40,
       left: -140,
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 110),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, widget.standalone ? 32 : 110),
           children: [
             Row(children: [
-              const Expanded(child: Text('الراتب', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+              if (widget.standalone) ...[
+                SquareButton(icon: Icons.arrow_back, label: 'رجوع', onTap: () => Navigator.of(context).maybePop()),
+                const SizedBox(width: 12),
+              ],
+              Expanded(child: Text(widget.standalone ? 'الراتب' : 'مالي', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
               SquareButton(
                 icon: _hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                 label: _hidden ? 'إظهار المبالغ' : 'إخفاء المبالغ',
@@ -232,12 +238,11 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
               ]),
             ),
             const SizedBox(height: 12),
+            if (!widget.standalone) ...[
+              FeatureGrid(items: [featureById('planner'), featureById('markets')]),
+              const SizedBox(height: 12),
+            ],
             CardList(children: [
-              ListRow(
-                icon: Icons.pie_chart_outline,
-                label: 'مخطط الراتب',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlannerScreen())),
-              ),
               ListRow(
                 icon: Icons.receipt_long_outlined,
                 label: 'تسجيل المستلم لهذا الشهر',
@@ -260,6 +265,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
         ),
       ),
     );
+    return widget.standalone ? Scaffold(body: page) : page;
   }
 
   Widget _line(BuildContext context, String label, String value, {Color? color, bool bold = false, bool last = false}) {

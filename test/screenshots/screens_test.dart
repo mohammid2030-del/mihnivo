@@ -13,6 +13,13 @@ import 'package:mihnivo/core/theme.dart';
 import 'package:mihnivo/data/extra_models.dart';
 import 'package:mihnivo/data/models.dart';
 import 'package:mihnivo/domain/payroll.dart';
+import 'package:mihnivo/domain/ready.dart';
+import 'package:mihnivo/features/attendance/attendance_log_screen.dart';
+import 'package:mihnivo/features/hubs/life_hub.dart';
+import 'package:mihnivo/features/hubs/more_hub.dart';
+import 'package:mihnivo/features/live/live_screen.dart';
+import 'package:mihnivo/features/ready/ready_screen.dart';
+import 'package:mihnivo/features/sleep/sleep_screen.dart';
 import 'package:mihnivo/features/journey/journey_screen.dart';
 import 'package:mihnivo/features/leaves/leaves_screen.dart';
 import 'package:mihnivo/features/markets/markets_screen.dart';
@@ -46,7 +53,7 @@ List<AttendanceRecord> fakeAttendance() {
     final start = d.add(const Duration(hours: 6, minutes: 55));
     out.add(AttendanceRecord(id: id++, checkIn: start, checkOut: start.add(Duration(hours: i % 3 == 0 ? 10 : 8, minutes: 5))));
   }
-  out.add(AttendanceRecord(id: id, checkIn: today.add(const Duration(hours: 6, minutes: 56))));
+  out.add(AttendanceRecord(id: id, checkIn: today.add(const Duration(hours: 6, minutes: 56)), breaks: const Duration(minutes: 25)));
   return out.reversed.toList();
 }
 
@@ -102,6 +109,28 @@ class FakePlanner extends PlannerNotifier {
       );
 }
 
+class FakeSleep extends SleepNotifier {
+  @override
+  Future<List<SleepRecord>> build() async => [
+        for (final (d, h) in const [(1, 6.5), (2, 7.5), (3, 5.0), (5, 8.0), (6, 6.0)])
+          SleepRecord(
+            id: d,
+            start: today.subtract(Duration(days: d - 1, hours: 1)),
+            end: today.subtract(Duration(days: d - 1, hours: 1)).add(Duration(minutes: (h * 60).round())),
+          ),
+      ];
+}
+
+class FakeReady extends ReadyNotifier {
+  @override
+  Future<ReadyConfig> build() async => const ReadyConfig();
+}
+
+class FakeUi extends UiNotifier {
+  @override
+  Future<UiState> build() async => const UiState(favorites: ['salary', 'sleep'], recent: ['ready', 'leaves']);
+}
+
 class FakeVault extends VaultNotifier {
   @override
   Future<VaultIndex> build() async => const VaultIndex([]);
@@ -133,6 +162,10 @@ Widget app(Widget home, {required bool dark}) => ProviderScope(
         vaultProvider.overrideWith(FakeVault.new),
         clockProvider.overrideWith((ref) => Stream.value(fixedNow)),
         notificationSyncProvider.overrideWith((ref) async => 0),
+        liveNotificationProvider.overrideWith((ref) async {}),
+        sleepProvider.overrideWith(FakeSleep.new),
+        readyProvider.overrideWith(FakeReady.new),
+        uiProvider.overrideWith(FakeUi.new),
         marketDataProvider.overrideWith((ref) async => MarketData({
               'TASI': const Quote(11482.30, 0.84),
               'DFM': const Quote(5912.4, -0.32),
@@ -162,7 +195,7 @@ void main() {
     '01_home': (const Shell(), 844),
     '02_schedule': (const Scaffold(body: ScheduleScreen()), 1000),
     '03_salary': (const Scaffold(body: SalaryScreen()), 1250),
-    '04_journey': (const Scaffold(body: JourneyScreen()), 1000),
+    '04_journey': (const JourneyScreen(standalone: true), 1050),
     '05_welcome': (const WelcomeScreen(), 844),
     '06_setup': (const SetupScreen(), 844),
     '07_leaves': (const LeavesScreen(), 1250),
@@ -172,6 +205,12 @@ void main() {
     '11_planner': (const PlannerScreen(), 900),
     '12_settings': (const SettingsScreen(), 1500),
     '13_paywall': (const PaywallScreen(), 900),
+    '14_live': (const LiveScreen(), 1250),
+    '15_ready': (const ReadyScreen(), 1250),
+    '16_sleep': (const SleepScreen(), 1400),
+    '17_attendance_log': (const AttendanceLogScreen(), 1000),
+    '18_life_hub': (const Scaffold(body: LifeHub()), 900),
+    '19_more_hub': (const Scaffold(body: MoreHub()), 1500),
   };
 
   for (final dark in [true, false]) {

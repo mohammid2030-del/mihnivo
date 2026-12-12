@@ -6,6 +6,8 @@ import 'package:timezone/timezone.dart' as tz;
 import '../core/format.dart';
 import '../data/models.dart';
 import '../domain/prayer.dart';
+import '../domain/live.dart';
+import '../domain/ready.dart';
 import '../domain/schedule.dart';
 import '../state/providers.dart';
 
@@ -67,16 +69,66 @@ class NotificationService {
     );
   }
 
-  /// يعيد جدولة إشعارات 7 أيام قادمة.
-  Future<int> reschedule(WorkPattern pattern, Prefs prefs) async {
+  static const liveId = 9000;
+
+  /// إشعار مستمر في أندرويد أثناء الدوام، بعدّاد تنازلي يحدّثه النظام بنفسه (بدون استهلاك بطارية من التطبيق).
+  Future<void> showLive({required DateTime end, required String title, required String body}) async {
     await init();
-    await _plugin.cancelAll();
-    if (!prefs.notifyShift && !prefs.notifyPrayer) return 0;
+    await _plugin.show(
+      liveId,
+      title,
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          'mihnivo_live',
+          'الدوام المباشر',
+          channelDescription: 'عدّاد الدوام أثناء العمل',
+          importance: Importance.low,
+          priority: Priority.low,
+          ongoing: true,
+          autoCancel: false,
+          onlyAlertOnce: true,
+          showWhen: true,
+          usesChronometer: true,
+          chronometerCountDown: true,
+          when: end.millisecondsSinceEpoch,
+          category: AndroidNotificationCategory.status,
+        ),
+        iOS: const DarwinNotificationDetails(presentAlert: false, presentSound: false),
+      ),
+    );
+  }
+
+  Future<void> cancelLive() async {
+    await init();
+    await _plugin.cancel(liveId);
+  }
+
+  /// يعيد جدولة إشعارات 7 أيام قادمة (لا يمس إشعار الدوام المباشر).
+  Future<int> reschedule(WorkPattern pattern, Prefs prefs, ReadyConfig ready) async {
+    await init();
+    for (final p in await _plugin.pendingNotificationRequests()) {
+      if (p.id < liveId) await _plugin.cancel(p.id);
+    }
+    if (!prefs.notifyShift && !prefs.notifyPrayer && !ready.notify) return 0;
     await requestPermission();
 
     final now = DateTime.now();
     var id = 1;
     var count = 0;
+    if (ready.notify) {
+      for (var i = 0; i < 7; i++) {
+        final s = instanceOn(pattern, dateOnly(now).add(Duration(days: i)));
+        if (s == null) continue;
+        final plan = readyPlan(s, ready, previous: previousShift(pattern, s));
+        final t = plan.times;
+        await _at(id++, t[ReadyStep.sleep]!.subtract(const Duration(minutes: 30)), 'موعد نومك بعد 30 دقيقة',
+            'لتنام ${hoursLabel(Duration(minutes: ready.sleep))} ساعات قبل مناوبة ${s.kind.label}');
+        await _at(id++, t[ReadyStep.wake]!, 'وقت الاستيقاظ', 'دوامك ${timeLabel(s.start)} · اخرج الساعة ${timeLabel(t[ReadyStep.leave]!)}');
+        await _at(id++, t[ReadyStep.leave]!, 'وقت الخروج للدوام', 'الوصول المتوقع ${timeLabel(t[ReadyStep.arrive]!)}');
+        count += 3;
+      }
+    }
     for (var i = 0; i < 7; i++) {
       final s = instanceOn(pattern, dateOnly(now).add(Duration(days: i)));
       if (s == null) continue;
@@ -103,7 +155,30 @@ class NotificationService {
 final notificationSyncProvider = FutureProvider<int>((ref) async {
   final profile = await ref.watch(profileProvider.future);
   final prefs = await ref.watch(prefsProvider.future);
+  final ready = await ref.watch(readyProvider.future);
   final pattern = profile.pattern;
   if (pattern == null) return 0;
-  return NotificationService.instance.reschedule(pattern, prefs);
+  return NotificationService.instance.reschedule(pattern, prefs, ready);
+});
+
+/// يُظهر الإشعار المستمر عند وجود حضور مفتوح ويُخفيه عند الانصراف (ويستعيده بعد إعادة فتح التطبيق).
+final liveNotificationProvider = FutureProvider<void>((ref) async {
+  final records = await ref.watch(attendanceProvider.future);
+  final profile = await ref.watch(profileProvider.future);
+  final salary = (await ref.watch(salaryProvider.future)).config;
+  final pattern = profile.pattern;
+  AttendanceRecord? open;
+  for (final r in records) {
+    if (r.isOpen) open = r;
+  }
+  if (open == null || pattern == null) {
+    await NotificationService.instance.cancelLive();
+    return;
+  }
+  final s = liveState(open, pattern, salary, DateTime.now());
+  await NotificationService.instance.showLive(
+    end: s.expectedEnd.add(s.breaks),
+    title: open.onBreak ? 'في استراحة · مهنيفو' : 'في الدوام · مهنيفو',
+    body: s.shift == null ? 'دوام خارج الجدول' : 'مناوبة ${s.shift!.kind.label} · تنتهي ${timeLabel(s.expectedEnd.add(s.breaks))}',
+  );
 });

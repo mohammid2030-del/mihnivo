@@ -166,23 +166,55 @@ class ShiftInstance {
   Duration get length => end.difference(start);
 }
 
-/// سجل حضور وانصراف.
+/// سجل حضور وانصراف مع الاستراحات.
 class AttendanceRecord {
   final int id;
   final DateTime checkIn;
   final DateTime? checkOut;
-  const AttendanceRecord({required this.id, required this.checkIn, this.checkOut});
+  final Duration breaks; // مجموع الاستراحات المنتهية
+  final DateTime? openBreak; // بداية استراحة جارية
+  const AttendanceRecord({required this.id, required this.checkIn, this.checkOut, this.breaks = Duration.zero, this.openBreak});
 
   bool get isOpen => checkOut == null;
+  bool get onBreak => openBreak != null && checkOut == null;
 
-  Duration workedUntil(DateTime now) => (checkOut ?? now).difference(checkIn);
+  /// وقت الاستراحات حتى لحظة معيّنة.
+  Duration breaksUntil(DateTime now) => breaks + (onBreak && now.isAfter(openBreak!) ? now.difference(openBreak!) : Duration.zero);
+
+  /// إجمالي الحضور (من الدخول للخروج) بدون خصم الاستراحات.
+  Duration spanUntil(DateTime now) {
+    final d = (checkOut ?? now).difference(checkIn);
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  /// ساعات العمل الفعلية = الحضور − الاستراحات (الاستراحة لا تُحسب من ساعات العمل).
+  Duration workedUntil(DateTime now) {
+    final d = spanUntil(now) - breaksUntil(checkOut ?? now);
+    return d.isNegative ? Duration.zero : d;
+  }
 
   factory AttendanceRecord.fromRow(Map<String, Object?> r) => AttendanceRecord(
         id: r['id'] as int,
         checkIn: DateTime.fromMillisecondsSinceEpoch(r['check_in'] as int),
-        checkOut: r['check_out'] == null
-            ? null
-            : DateTime.fromMillisecondsSinceEpoch(r['check_out'] as int),
+        checkOut: r['check_out'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['check_out'] as int),
+        breaks: Duration(milliseconds: (r['brk'] as num?)?.toInt() ?? 0),
+        openBreak: r['open_brk'] == null ? null : DateTime.fromMillisecondsSinceEpoch((r['open_brk'] as num).toInt()),
+      );
+}
+
+/// فترة نوم يسجلها المستخدم.
+class SleepRecord {
+  final int id;
+  final DateTime start;
+  final DateTime end;
+  const SleepRecord({required this.id, required this.start, required this.end});
+
+  Duration get length => end.difference(start);
+
+  factory SleepRecord.fromRow(Map<String, Object?> r) => SleepRecord(
+        id: r['id'] as int,
+        start: DateTime.fromMillisecondsSinceEpoch(r['start_at'] as int),
+        end: DateTime.fromMillisecondsSinceEpoch(r['end_at'] as int),
       );
 }
 

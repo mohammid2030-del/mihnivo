@@ -79,8 +79,9 @@ class Payslip {
 }
 
 /// المناوبة المجدولة التي يخص هذا السجلَّ: المتداخلة معه زمنيًا، وإلا مناوبة نفس اليوم (تبديل مناوبة).
-ShiftInstance? shiftForRecord(WorkPattern p, AttendanceRecord r) {
-  final out = r.checkOut ?? r.checkIn.add(const Duration(minutes: 1));
+ShiftInstance? shiftForRecord(WorkPattern p, AttendanceRecord r, {DateTime? now}) {
+  var out = r.checkOut ?? now ?? r.checkIn.add(const Duration(minutes: 1));
+  if (!out.isAfter(r.checkIn)) out = r.checkIn.add(const Duration(minutes: 1));
   final day = DateTime(r.checkIn.year, r.checkIn.month, r.checkIn.day);
   ShiftInstance? best;
   var bestOverlap = Duration.zero;
@@ -106,7 +107,7 @@ Duration overtimeIn(WorkPattern p, List<AttendanceRecord> records, DateTime from
   for (final r in records) {
     if (r.checkOut == null) continue;
     if (r.checkIn.isBefore(from) || !r.checkIn.isBefore(to)) continue;
-    final worked = r.checkOut!.difference(r.checkIn);
+    final worked = r.workedUntil(r.checkOut!);
     final s = shiftForRecord(p, r);
     if (s == null) {
       total += worked;
