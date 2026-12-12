@@ -2,8 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme.dart';
+import '../core/country.dart';
 
 export '../core/format.dart' show durationAr;
+
+/// قيمة خاصة تعني «عملة الدولة الحالية».
+const currencySuffix = '¤';
 
 double parseNum(String s) => double.tryParse(s.replaceAll(',', '').replaceAll('٫', '.').trim()) ?? 0;
 
@@ -11,7 +15,7 @@ String trimNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.to
 
 /// حقل رقمي يحتفظ بالنص أثناء الكتابة ويرسل القيمة عند كل تغيير.
 class NumField extends StatefulWidget {
-  const NumField({super.key, required this.label, required this.value, required this.onChanged, this.suffix = 'ر.س', this.decimal = true});
+  const NumField({super.key, required this.label, required this.value, required this.onChanged, this.suffix = currencySuffix, this.decimal = true});
   final String label;
   final double value;
   final ValueChanged<double> onChanged;
@@ -51,7 +55,7 @@ class _NumFieldState extends State<NumField> {
           keyboardType: TextInputType.numberWithOptions(decimal: widget.decimal),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(widget.decimal ? r'[0-9.,٫]' : r'[0-9]'))],
           onChanged: (s) => widget.onChanged(parseNum(s)),
-          decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix),
+          decoration: InputDecoration(labelText: widget.label, suffixText: widget.suffix == currencySuffix ? activeCountry.currency : widget.suffix),
         ),
       );
 }

@@ -60,7 +60,7 @@ final features = <Feature>[
       ['حقوق', 'نظام العمل', 'نهاية الخدمة', 'مكافأة', 'استقالة', 'تجربة', 'إشعار', 'رمضان', 'مرضية'], () => const RightsScreen()),
   Feature('geo', 'الحضور الذكي بالموقع', 'تسجيل تلقائي عند دخول موقع العمل والخروج منه', Icons.share_location, AppColors.blue, Hub.work,
       ['موقع', 'تلقائي', 'جي بي اس', 'حضور تلقائي', 'خريطة', 'نطاق'], () => const GeoAttendanceScreen()),
-  Feature('events', 'المؤتمرات والفعاليات', 'المعارض والمؤتمرات في المملكة ومواعيدها', Icons.event_available_outlined, AppColors.violet, Hub.work,
+  Feature('events', 'المؤتمرات والفعاليات', 'المعارض والمؤتمرات ومواعيدها الرسمية', Icons.event_available_outlined, AppColors.violet, Hub.work,
       ['مؤتمر', 'معرض', 'منتدى', 'فعالية', 'فعاليات', 'ملتقى', 'تأجيل', 'ليب', 'معرض الكتاب'], () => const EventsScreen()),
   Feature('salary', 'الراتب', 'الصافي والبدلات والعمل الإضافي', Icons.account_balance_wallet_outlined, AppColors.blue, Hub.money,
       ['راتب', 'بدلات', 'تأمينات', 'إضافي', 'مسير'], () => const SalaryScreen(standalone: true)),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -75,7 +76,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
     final kinds = {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k};
     final occ = occasionsBetween(_anchor.subtract(const Duration(days: 7)), DateTime(_anchor.year + (_view == 2 ? 1 : 0), _anchor.month + (_view == 2 ? 0 : 2)),
-        kinds: kinds);
+        kinds: kinds, country: activeCountry.code);
     final selOcc = occasionsOn(occ, _selected);
     final evs = ref.watch(eventsProvider).valueOrNull?.pack.events ?? const <SaEvent>[];
     final selEv = eventsOn(evs, _selected);
@@ -178,7 +179,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       for (final o in occasionsOn(occ, d))
                         Text(o.title, style: TextStyle(fontSize: 11.5, color: Color(o.kind.color), fontWeight: FontWeight.w600)),
                       for (final e in eventsOn(evs, d))
-                        Text('◆ ${e.title}', style: const TextStyle(fontSize: 11.5, color: AppColors.violet, fontWeight: FontWeight.w600)),
+                        Text('• ${e.title}', style: const TextStyle(fontSize: 11.5, color: AppColors.violet, fontWeight: FontWeight.w600)),
                     ]),
                   ),
                 ]),
@@ -339,7 +340,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         const SizedBox(height: 6),
                         InkWell(
                           onTap: () => showEventDetails(context, e),
-                          child: Text('◆ ${e.title} · ${e.hours?.label ?? e.kind.label}',
+                          child: Text('• ${e.title} · ${e.hours?.label ?? e.kind.label}',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.violet, decoration: TextDecoration.underline)),
                         ),
                       ],

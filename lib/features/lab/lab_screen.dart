@@ -14,10 +14,11 @@ import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
 import 'career_screen.dart';
 import 'offers_screen.dart';
+import '../../core/country.dart';
 
 const labDisclaimer = 'جميع نتائج المحاكاة تقديرية وليست ضمانات مالية أو استشارات استثمارية.';
 
-String sar(double v) => '${money(v)} ر.س';
+String sar(double v) => '${money(v)} ${activeCountry.currency}';
 
 /// اختصار المبالغ الكبيرة في المحاور والملخصات.
 String compactSar(double v) {

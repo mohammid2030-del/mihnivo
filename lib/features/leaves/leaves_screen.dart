@@ -7,6 +7,7 @@ import '../../data/extra_models.dart';
 import '../../domain/leave_optimizer.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../../core/country.dart';
 
 class LeavesScreen extends ConsumerWidget {
   const LeavesScreen({super.key});
@@ -79,10 +80,15 @@ class LeavesScreen extends ConsumerWidget {
       builder: (ctx) => SimpleDialog(
         title: const Text('رصيد الإجازة السنوية'),
         children: [
-          for (final d in const [21, 30, 36, 45])
+          for (final d in activeCountry.code == 'QA' ? const [21, 28, 30, 45] : const [21, 30, 36, 45])
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, d),
-              child: Text('$d يوم${d == 21 ? ' (أقل من 5 سنوات خدمة)' : d == 30 ? ' (5 سنوات فأكثر)' : ''}',
+              child: Text(
+                  activeCountry.code == 'AE' || activeCountry.code == 'BH'
+                      ? '$d يوم${d == 30 ? ' (الحد الأدنى بعد سنة خدمة)' : ''}'
+                      : activeCountry.code == 'QA'
+                      ? '$d يوم${d == 21 ? ' (3 أسابيع: أقل من 5 سنوات)' : d == 28 ? ' (4 أسابيع: 5 سنوات فأكثر)' : ''}'
+                      : '$d يوم${d == 21 ? ' (أقل من 5 سنوات خدمة)' : d == 30 ? ' (5 سنوات فأكثر)' : ''}',
                   style: TextStyle(fontWeight: d == current ? FontWeight.w700 : FontWeight.w400)),
             ),
         ],

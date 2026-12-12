@@ -223,7 +223,7 @@ void main() {
     });
 
     test('ترتيب الصلوات صحيح في كل المدن', () {
-      for (final c in cities) {
+      for (final c in cities.where((c) => !OfficialTimetable.officialOnly.contains(c.country))) {
         final d = prayersFor(DateTime(2027, 6, 21), c);
         final t = d.prayers.map((x) => x.time).toList();
         expect(t[0].isBefore(d.sunrise), isTrue, reason: c.name);

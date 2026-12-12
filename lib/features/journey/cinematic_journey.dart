@@ -10,6 +10,7 @@ import '../../domain/payroll.dart';
 import '../../state/providers.dart';
 import '../share/share_cards.dart';
 import 'report_pdf.dart';
+import '../../core/country.dart';
 
 /// رحلتك السينمائية: مشاهد متتابعة بعدادات متحركة. المس للتقدم، واسحب للرجوع.
 class CinematicJourney extends ConsumerStatefulWidget {
@@ -113,7 +114,7 @@ class _CinematicJourneyState extends ConsumerState<CinematicJourney> {
             reduce: reduce,
             children: [
               const _Small('دخلك خلال الفترة'),
-              if (hide) const _Huge('••••') else _Counter(st.incomeRecorded + st.incomeEstimated, reduce: reduce, suffix: ' ر.س', money: true),
+              if (hide) const _Huge('••••') else _Counter(st.incomeRecorded + st.incomeEstimated, reduce: reduce, suffix: ' ${activeCountry.currency}', money: true),
               const SizedBox(height: 14),
               if (st.monthsRecorded > 0) _Small('مسجّل فعليًا: ${hide ? '••••' : money(st.incomeRecorded)} (${st.monthsRecorded} شهر)'),
               if (st.monthsEstimated > 0) _Small('تقديري: ${hide ? '••••' : money(st.incomeEstimated)} (${st.monthsEstimated} شهر لم تُدخل مستلمه)'),

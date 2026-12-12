@@ -16,6 +16,7 @@ import '../../domain/prayer.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../../core/country.dart';
 
 /// تسجيل الحضور أو الانصراف مع ملخص واحتفال. يُستخدم من الرئيسية ومن شاشة الدوام المباشر.
 /// خارج وقت الدوام لا يُسجّل حضور عادي: نسأل هل تم تكليفك بعمل إضافي؟ فإن نعم يُحسب كل الوقت إضافيًا.
@@ -90,7 +91,7 @@ Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPatt
               ]),
               if (s.income != null && !hideMoney) ...[
                 const SizedBox(height: 12),
-                Text('دخلك التقديري لهذا الدوام: ${money(s.income!)} ر.س', style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w600)),
+                Text('دخلك التقديري لهذا الدوام: ${money(s.income!)} ${activeCountry.currency}', style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w600)),
               ],
               const SizedBox(height: 18),
               FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
@@ -315,7 +316,7 @@ class LiveScreen extends ConsumerWidget {
             _Stat(label: 'الاستراحات', value: hms(s.breaks)),
             _Stat(
               label: 'الدخل التقديري',
-              value: s.income == null ? 'أضف راتبك' : (hide ? '••••' : '${money(s.income!)} ر.س'),
+              value: s.income == null ? 'أضف راتبك' : (hide ? '••••' : '${money(s.income!)} ${activeCountry.currency}'),
               small: s.income == null,
             ),
           ],
@@ -352,8 +353,11 @@ class LiveScreen extends ConsumerWidget {
             Row(children: [
               Icon(Icons.mosque_outlined, color: p.greenSoft, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text('${np.prayer.label} · ${timeLabel(np.time)}', style: const TextStyle(fontWeight: FontWeight.w600))),
-              Text(hms(np.time.difference(now)), textDirection: TextDirection.ltr, style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w700)),
+              Expanded(
+                  child: Text(np == null ? 'لا يتوفر جدول رسمي للصلاة لهذا التاريخ' : '${np.prayer.label} · ${timeLabel(np.time)}',
+                      style: const TextStyle(fontWeight: FontWeight.w600))),
+              if (np != null)
+                Text(hms(np.time.difference(now)), textDirection: TextDirection.ltr, style: TextStyle(color: p.greenSoft, fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 6),
             Text(

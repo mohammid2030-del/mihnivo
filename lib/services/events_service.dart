@@ -6,14 +6,17 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/country.dart';
 import '../core/format.dart';
 import '../domain/events.dart';
 import '../state/providers.dart';
 import 'notifications.dart';
 
-/// الملف المرفق بالتطبيق، ونفس الملف منشورًا في مستودع المشروع للتحديث الاختياري.
+/// الملف المرفق بالتطبيق لكل دولة، ونفس الملف منشورًا في مستودع المشروع للتحديث الاختياري.
 const eventsAsset = 'assets/events/sa.json';
-const eventsRemoteUrl = 'https://raw.githubusercontent.com/mohammid2030-del/mihnivo/main/assets/events/sa.json';
+const _repoRaw = 'https://raw.githubusercontent.com/mohammid2030-del/mihnivo/main/';
+const eventsRemoteUrl = '$_repoRaw$eventsAsset';
+String eventsRemoteFor(String cc) => '$_repoRaw${countryByCode(cc).eventsAsset}';
 const _maxBytes = 512 * 1024;
 const _autoEvery = Duration(hours: 20);
 
@@ -77,6 +80,9 @@ class EventsPrefsNotifier extends JsonNotifier<EventsPrefs> {
   @override
   Map<String, dynamic> toJson(EventsPrefs v) => v.toJson();
 
+  /// عند تغيير الدولة: تُحذف النسخة المنزّلة وتغييراتها (تخص الدولة السابقة).
+  Future<void> resetForCountry() async => save(EventsPrefs(auto: current.auto, followed: current.followed));
+
   Future<void> toggleFollow(String id) async {
     final f = {...current.followed};
     f.contains(id) ? f.remove(id) : f.add(id);
@@ -86,7 +92,10 @@ class EventsPrefsNotifier extends JsonNotifier<EventsPrefs> {
 
 final eventsPrefsProvider = AsyncNotifierProvider<EventsPrefsNotifier, EventsPrefs>(EventsPrefsNotifier.new);
 
-final bundledEventsProvider = FutureProvider<EventsPack>((ref) async => EventsPack.parse(await rootBundle.loadString(eventsAsset)));
+final bundledEventsProvider = FutureProvider<EventsPack>((ref) async {
+  final cc = (await ref.watch(prefsProvider.future)).country;
+  return EventsPack.parse(await rootBundle.loadString(countryByCode(cc).eventsAsset));
+});
 
 class EventsView {
   final EventsPack pack;
@@ -101,7 +110,7 @@ EventsView chooseEvents(EventsPack bundled, EventsPrefs prefs) {
   if (prefs.cache != null) {
     try {
       final c = EventsPack.parse(prefs.cache!);
-      if (!c.updatedAt.isBefore(bundled.updatedAt)) return EventsView(c, true, prefs);
+      if (c.country == bundled.country && !c.updatedAt.isBefore(bundled.updatedAt)) return EventsView(c, true, prefs);
     } catch (_) {}
   }
   return EventsView(bundled, false, prefs);
@@ -132,7 +141,7 @@ Future<RefreshResult> refreshEvents(Ref ref) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     http.Response r;
     try {
-      r = await http.get(Uri.parse(eventsRemoteUrl)).timeout(const Duration(seconds: 12));
+      r = await http.get(Uri.parse(eventsRemoteFor(current.pack.country))).timeout(const Duration(seconds: 12));
     } catch (_) {
       await notifier.save(notifier.current.copyWith(checkedAt: now));
       return const RefreshResult(false, 'تعذّر الاتصال، ستبقى آخر قائمة محفوظة');
@@ -149,7 +158,7 @@ Future<RefreshResult> refreshEvents(Ref ref) async {
       await notifier.save(notifier.current.copyWith(checkedAt: now));
       return const RefreshResult(false, 'الملف المنشور غير صالح، لم يُعتمد');
     }
-    if (fresh.updatedAt.isBefore(current.pack.updatedAt)) {
+    if (fresh.country != current.pack.country || fresh.updatedAt.isBefore(current.pack.updatedAt)) {
       await notifier.save(notifier.current.copyWith(checkedAt: now));
       return const RefreshResult(true, 'القائمة لديك هي الأحدث');
     }

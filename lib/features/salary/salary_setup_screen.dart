@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../domain/payroll.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../../core/country.dart';
 
 class SalarySetupScreen extends ConsumerStatefulWidget {
   const SalarySetupScreen({super.key});
@@ -19,7 +20,7 @@ class _SalarySetupScreenState extends ConsumerState<SalarySetupScreen> {
   final _transport = TextEditingController();
   final _other = TextEditingController();
   final _deductions = TextEditingController();
-  int _gosi = 1;
+  int _gosi = activeCountry.code == 'SA' ? 1 : 0;
   int _payday = 27;
   double _hours = 8;
 
@@ -34,7 +35,7 @@ class _SalarySetupScreenState extends ConsumerState<SalarySetupScreen> {
       _transport.text = f(c.transport);
       _other.text = f(c.otherAllowances);
       _deductions.text = f(c.otherDeductions);
-      _gosi = c.gosiMode;
+      _gosi = c.country == activeCountry.code ? c.gosiMode : 0;
       _payday = c.payday;
       _hours = c.dailyHours;
     }
@@ -60,6 +61,7 @@ class _SalarySetupScreenState extends ConsumerState<SalarySetupScreen> {
           gosiMode: _gosi,
           payday: _payday,
           dailyHours: _hours,
+          country: activeCountry.code,
         ));
     if (mounted) Navigator.of(context).pop();
   }
@@ -71,7 +73,7 @@ class _SalarySetupScreenState extends ConsumerState<SalarySetupScreen> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
           onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: label, suffixText: 'ر.س'),
+          decoration: InputDecoration(labelText: label, suffixText: activeCountry.currency),
         ),
       );
 
@@ -96,11 +98,20 @@ class _SalarySetupScreenState extends ConsumerState<SalarySetupScreen> {
             _field('بدل السكن', _housing),
             _field('بدل النقل', _transport),
             _field('بدلات أخرى', _other),
-            const SectionLabel('التأمينات الاجتماعية'),
-            Segmented(labels: SalaryConfig.gosiLabels, index: _gosi, onChanged: (i) => setState(() => _gosi = i)),
+            SectionLabel(activeCountry.pensionName),
+            Segmented(labels: activeCountry.pensionLabels, index: _gosi, onChanged: (i) => setState(() => _gosi = i)),
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text('النظام الجديد لمن بدأ الاشتراك بعد 3 يوليو 2024. تأكد من نظامك في تطبيق تأميناتي.',
+              child: Text(
+                  activeCountry.code == 'AE'
+                      ? 'للمواطنين فقط: 5% لمن انضم قبل 31 أكتوبر 2023، و11% لمن انضم بعده، وتُحسب على راتب حساب الاشتراك. '
+                          'العاملون في أبوظبي يتبعون صندوق أبوظبي للمعاشات بنسب مختلفة. الوافدون غير مشتركين ولهم مكافأة نهاية الخدمة.'
+                      : activeCountry.code == 'BH'
+                          ? 'المواطن: 7% تقاعد + 1% تعطل من الأجر. الوافد: 1% تعطل، ومكافأة نهاية خدمته يدفعها صاحب العمل شهريًا للهيئة منذ مارس 2024.'
+                      : activeCountry.code == 'QA'
+                          ? 'للمواطنين القطريين فقط: 7% من راتبك و14% على صاحب العمل، بحد أعلى 100,000 ريال للراتب. '
+                              'الوافدون غير مشتركين ولهم مكافأة نهاية الخدمة.'
+                          : 'النظام الجديد لمن بدأ الاشتراك بعد 3 يوليو 2024. تأكد من نظامك في تطبيق تأميناتي.',
                   style: TextStyle(fontSize: 11, color: p.muted, height: 1.5)),
             ),
             const SectionLabel('خصومات ثابتة'),

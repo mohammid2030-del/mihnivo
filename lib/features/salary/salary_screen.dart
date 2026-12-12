@@ -10,6 +10,7 @@ import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../registry.dart';
 import 'salary_setup_screen.dart';
+import '../../core/country.dart';
 
 String monthKey(DateTime d) => '${d.year}-${two(d.month)}';
 
@@ -18,8 +19,7 @@ double? netForMonth(SalaryState s, WorkPattern p, List<AttendanceRecord> recs, D
   final rec = s.received[monthKey(month)];
   if (rec != null) return rec;
   if (month.year != now.year || month.month != now.month) return null;
-  final ot = overtimeIn(p, recs, DateTime(month.year, month.month), DateTime(month.year, month.month + 1));
-  return payslip(s.config!, ot).net;
+  return payslipFor(s.config!, p, recs, DateTime(month.year, month.month), DateTime(month.year, month.month + 1)).net;
 }
 
 Future<void> askReceived(BuildContext context, WidgetRef ref, DateTime month) async {
@@ -35,7 +35,7 @@ Future<void> askReceived(BuildContext context, WidgetRef ref, DateTime month) as
         autofocus: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-        decoration: const InputDecoration(suffixText: 'ر.س', hintText: 'المبلغ في مسير الراتب'),
+        decoration: InputDecoration(suffixText: activeCountry.currency, hintText: 'المبلغ في مسير الراتب'),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
@@ -95,13 +95,13 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
 
     final payday = nextPayday(now, config.payday);
     final daysLeft = daysBetween(now, payday);
-    final ot = overtimeIn(pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
-    final slip = payslip(config, ot);
+    final slip = payslipFor(config, pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1));
+    final ot = slip.overtime;
 
     // مقارنة بالشهر الماضي
     final lastMonth = DateTime(now.year, now.month - 1);
     final lastRec = salary!.received[monthKey(lastMonth)];
-    final lastExpected = payslip(config, overtimeIn(pattern, records, lastMonth, DateTime(now.year, now.month))).net;
+    final lastExpected = payslipFor(config, pattern, records, lastMonth, DateTime(now.year, now.month)).net;
     final lastDiff = lastRec == null ? null : lastRec - lastExpected;
 
     // آخر 6 أشهر
@@ -160,7 +160,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                 Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                   Text(_m(slip.net), style: const TextStyle(fontSize: 36, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
                   const SizedBox(width: 8),
-                  Text('ر.س', style: TextStyle(fontSize: 15, color: p.sub)),
+                  Text('${activeCountry.currency}', style: TextStyle(fontSize: 15, color: p.sub)),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
@@ -194,7 +194,7 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
                 if (config.transport > 0) _line(context, 'بدل النقل', _m(config.transport)),
                 if (config.otherAllowances > 0) _line(context, 'بدلات أخرى', _m(config.otherAllowances)),
                 _line(context, 'عمل إضافي (${hoursLabel(ot)} ساعة)', '+${_m(slip.overtimePay)}', color: p.greenSoft),
-                if (slip.gosi > 0) _line(context, 'التأمينات الاجتماعية', '−${_m(slip.gosi)}', color: p.red),
+                if (slip.gosi > 0) _line(context, config.rules.pensionName, '−${_m(slip.gosi)}', color: p.red),
                 if (slip.otherDeductions > 0) _line(context, 'خصومات أخرى', '−${_m(slip.otherDeductions)}', color: p.red),
                 _line(context, 'الصافي', _m(slip.net), bold: true, last: true),
               ]),
@@ -259,7 +259,8 @@ class _SalaryScreenState extends ConsumerState<SalaryScreen> {
             ]),
             const SizedBox(height: 10),
             Text(
-              'العمل الإضافي حسب المادة 107: أجر الساعة الفعلي ${_m(config.hourlyActual)} + 50% من الأساسي ${_m(config.hourlyBasic)} = ${_m(config.overtimeHourly)} ر.س للساعة. الأرقام تقديرية.',
+              'العمل الإضافي ${config.rules.overtimeNote} أجر ساعتك الإضافية ${_m(config.overtimeHourly)} ${activeCountry.currency}'
+              '${config.offDayHourly != config.overtimeHourly ? '، وفي يوم الراحة ${_m(config.offDayHourly)} ${activeCountry.currency}' : ''}. الأرقام تقديرية.',
               style: TextStyle(fontSize: 11, height: 1.6, color: p.muted),
             ),
           ],

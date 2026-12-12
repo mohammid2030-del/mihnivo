@@ -138,7 +138,7 @@ JourneyStats journeyStats({
         incRec += rec;
         mRec++;
       } else if (salary != null && DateTime(m.year, m.month + 1).isBefore(today.add(const Duration(days: 1)))) {
-        incEst += payslip(salary, overtimeIn(pattern, records, m, DateTime(m.year, m.month + 1))).net;
+        incEst += payslipFor(salary, pattern, records, m, DateTime(m.year, m.month + 1)).net;
         mEst++;
       }
     }

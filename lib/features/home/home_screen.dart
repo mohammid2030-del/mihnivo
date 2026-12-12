@@ -15,6 +15,7 @@ import '../assistant/assistant_screen.dart';
 import '../geo/geo_banner.dart';
 import '../leaves/leaves_screen.dart';
 import '../live/live_screen.dart';
+import '../../core/country.dart';
 
 // الاقتراحات تُحسب مرة لكل يوم/تغيير بدل كل ثانية.
 Object? _ideasKey;
@@ -158,7 +159,7 @@ class HomeScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text('ر.س', style: TextStyle(fontSize: 13, color: p.sub)),
+                      Text('${activeCountry.currency}', style: TextStyle(fontSize: 13, color: p.sub)),
                     ]),
                     Text(salary == null ? 'أضف راتبك من تبويب الراتب' : 'يزيد مع كل دقيقة عمل',
                         style: TextStyle(fontSize: 11, color: p.greenSoft)),

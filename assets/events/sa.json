@@ -140,7 +140,10 @@
       "organizer": null,
       "start": "2027-05-24",
       "end": "2027-05-27",
-      "hours": { "from": "16:00", "to": "22:00" },
+      "hours": {
+        "from": "16:00",
+        "to": "22:00"
+      },
       "status": "scheduled",
       "previous": null,
       "note": null,
@@ -161,7 +164,10 @@
       "organizer": null,
       "start": "2027-09-19",
       "end": "2027-09-22",
-      "hours": { "from": "16:00", "to": "22:00" },
+      "hours": {
+        "from": "16:00",
+        "to": "22:00"
+      },
       "status": "scheduled",
       "previous": null,
       "note": null,

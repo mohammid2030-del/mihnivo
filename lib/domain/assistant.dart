@@ -9,6 +9,7 @@ import 'payroll.dart';
 import 'ready.dart';
 import 'schedule.dart';
 import 'work_cost.dart';
+import '../core/country.dart';
 
 /// المساعد الذكي المحلي: قواعد تحليل واضحة تعمل على بياناتك داخل الجهاز.
 /// كل توصية لها مفتاح ثابت يتضمن «بصمة» محتواها؛ إذا أخفاها المستخدم لا تعود حتى يتغير المحتوى أو تنتهي مدة الإخفاء.
@@ -168,8 +169,8 @@ List<Insight> buildInsights(AssistantInput a) {
 
       // 6) الراتب المتوقع مقارنة بالشهر الماضي
       if (a.salary != null) {
-        final expected = payslip(a.salary!, overtimeIn(p, a.records, thisStart, DateTime(now.year, now.month + 1))).net;
-        final last = a.received[_mk(lastStart)] ?? payslip(a.salary!, overtimeIn(p, a.records, lastStart, thisStart)).net;
+        final expected = payslipFor(a.salary!, p, a.records, thisStart, DateTime(now.year, now.month + 1)).net;
+        final last = a.received[_mk(lastStart)] ?? payslipFor(a.salary!, p, a.records, lastStart, thisStart).net;
         final d = expected - last;
         if (d.abs() >= 100 && now.day >= 10) {
           out.add(Insight(
@@ -177,7 +178,7 @@ List<Insight> buildInsights(AssistantInput a) {
             InsightKind.salary,
             55,
             d > 0 ? 'راتبك المتوقع أعلى' : 'راتبك المتوقع أقل',
-            'المتوقع هذا الشهر ${money(expected)} ر.س، ${d > 0 ? 'أعلى' : 'أقل'} بـ ${money(d.abs())} من الشهر الماضي'
+            'المتوقع هذا الشهر ${money(expected)} ${activeCountry.currency}، ${d > 0 ? 'أعلى' : 'أقل'} بـ ${money(d.abs())} من الشهر الماضي'
                 '${otNow > otLast ? ' بسبب العمل الإضافي' : ''}.',
             featureId: 'salary',
           ));
@@ -194,7 +195,7 @@ List<Insight> buildInsights(AssistantInput a) {
         if (mLast.monthly > 0 && mNow.monthly > mLast.monthly * 1.15) {
           final pct = ((mNow.monthly / mLast.monthly - 1) * 100).round();
           out.add(Insight('cost:${_mk(now)}:${pct ~/ 10}', InsightKind.cost, 45, 'ارتفعت مصاريف الدوام',
-              'تكلفة الذهاب للعمل هذا الشهر ${money(mNow.monthly)} ر.س، أعلى بـ $pct% من الشهر الماضي.',
+              'تكلفة الذهاب للعمل هذا الشهر ${money(mNow.monthly)} ${activeCountry.currency}، أعلى بـ $pct% من الشهر الماضي.',
               featureId: 'workcost'));
         }
       }
@@ -206,7 +207,7 @@ List<Insight> buildInsights(AssistantInput a) {
     final lm = DateTime(now.year, now.month - 1);
     final rec = a.received[_mk(lm)];
     if (rec != null) {
-      final exp = payslip(a.salary!, overtimeIn(p, a.records, lm, DateTime(now.year, now.month))).net;
+      final exp = payslipFor(a.salary!, p, a.records, lm, DateTime(now.year, now.month)).net;
       final d = rec - exp;
       if (d.abs() >= 50 && d.abs() >= exp * 0.01) {
         out.add(Insight('diff:${_mk(lm)}:${d.round()}', InsightKind.salary, 70, 'فرق في راتب ${arabicMonths[lm.month - 1]}',

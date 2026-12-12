@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -22,11 +23,13 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   WorkPattern _fixed = WorkPattern.fixedDefault();
   DateTime _anchor = dateOnly(DateTime.now());
   bool _saving = false;
+  String _cc = activeCountry.code;
 
   @override
   void initState() {
     super.initState();
     final p = ref.read(profileProvider).valueOrNull;
+    _fixed = _fixed.copyWith(workdays: activeCountry.defaultWorkdays);
     if (p != null) {
       _name.text = p.name;
       final pat = p.pattern;
@@ -70,6 +73,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
+    if (_cc != activeCountry.code) await changeCountry(ref, _cc);
     await ref.read(profileProvider.notifier).saveProfile(_name.text.trim(), _pattern);
     if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
@@ -88,6 +92,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
             ScreenHeader(title: widget.editing ? 'نمط الدوام' : 'لنجهّز مهنيفو لك'),
             const SectionLabel('اسمك'),
             TextField(controller: _name, decoration: const InputDecoration(hintText: 'مثال: محمد')),
+            const SectionLabel('دولة العمل'),
+            Segmented(
+              labels: [for (final c in countries) c.name],
+              index: countries.indexWhere((c) => c.code == _cc),
+              onChanged: (i) => setState(() {
+                _cc = countries[i].code;
+                if (_mode == 0) _fixed = _fixed.copyWith(workdays: countryByCode(_cc).defaultWorkdays);
+              }),
+            ),
             const SectionLabel('نوع دوامك'),
             Segmented(labels: const ['ثابت', 'مناوبات 8س', 'مناوبات 12س'], index: _mode, onChanged: (i) => setState(() => _mode = i)),
             const SizedBox(height: 14),

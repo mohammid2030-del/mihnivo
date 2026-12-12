@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/extra_models.dart';
@@ -44,7 +45,7 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
     final slots = pattern == null ? const <FreeSlot>[] : freeSlots(pattern, events, now).take(4).toList();
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
     final occ = occasionsBetween(today, today.add(Duration(days: _days)),
-        kinds: {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k});
+        kinds: {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k}, country: activeCountry.code);
     final tasks = events.where((e) => e.kind == EventKind.task && !e.done && !e.spanEnd.isBefore(today)).toList();
 
     return Scaffold(
