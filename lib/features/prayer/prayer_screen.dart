@@ -241,7 +241,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
               if (official != null && official.covers(city)) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'المواقيت كما نشرتها ${official.source} لـ${official.cities[city.name]!.area}، دون أي حساب. '
+                  'المواقيت كما نشرتها ${official.source} لمنطقة ${official.cities[city.name]!.area}، دون أي حساب. '
                   'الجدول متوفر حتى ${dayMonth(lastOfficial!)} ${lastOfficial.year}، ويُحدَّث مع التطبيق.',
                   style: TextStyle(fontSize: 11, color: p.muted, height: 1.6),
                 ),
