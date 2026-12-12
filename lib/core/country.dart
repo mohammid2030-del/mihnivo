@@ -10,6 +10,9 @@ enum OvertimeRule {
 
   /// قطر (المادتان 74 و75): أجر الساعة الأساسي + 25%، ويوم الراحة: الأساسي + 150%.
   qatar,
+
+  /// البحرين (المادتان 54 و57): الأجر + 25% نهارًا، ويوم الراحة: أجر اليوم + 150%.
+  bahrain,
 }
 
 class Country {
@@ -56,6 +59,7 @@ class Country {
   /// هل الرابط من الجهات الحكومية الرسمية لهذه الدولة؟ (يُرفض أي محتوى نظامي من غيرها)
   bool isOfficialHost(String host) => switch (code) {
         'AE' => host.endsWith('.gov.ae') || host == 'u.ae' || host == 'government.ae' || host == 'beta.government.ae',
+        'BH' => host.endsWith('.gov.bh') || host == 'bahrain.bh' || host == 'www.bahrain.bh',
         'QA' => host.endsWith('.gov.qa') || host == 'almeezan.qa' || host == 'www.almeezan.qa',
         _ => host.endsWith('.gov.sa'),
       };
@@ -126,7 +130,29 @@ const qatar = Country(
   tzLabel: 'بتوقيت الدوحة',
 );
 
-const countries = [saudiArabia, uae, qatar];
+const bahrain = Country(
+  code: 'BH',
+  name: 'البحرين',
+  currency: 'د.ب',
+  currencyName: 'دينار بحريني',
+  usdPeg: 0.376,
+  defaultWorkdays: {7, 1, 2, 3, 4},
+  rightsAsset: 'assets/rights/bh.json',
+  eventsAsset: 'assets/events/bh.json',
+  lawLabel: 'قانون العمل في القطاع الأهلي رقم 36 لسنة 2012',
+  overtime: OvertimeRule.bahrain,
+  pensionLabels: ['وافد 1%', 'مواطن 8%'],
+  pensionRates: [0.01, 0.08],
+  pensionName: 'التأمين الاجتماعي',
+  overtimeNote: 'حسب المادة 54: أجر الساعة + 25% نهارًا و+ 50% ليلًا (من 7 مساءً إلى 7 صباحًا)، ولا يُفصل الليلي هنا تلقائيًا. '
+      'وفي يوم الراحة (المادة 57) أجر اليوم + 150% إن لم تختر يومًا بديلًا.',
+  ramadanNote: 'ساعات العمل للمسلمين في رمضان 6 ساعات يوميًا و36 ساعة أسبوعيًا.',
+  defaultCity: 'المنامة',
+  tz: 3,
+  tzLabel: 'بتوقيت المنامة',
+);
+
+const countries = [saudiArabia, uae, qatar, bahrain];
 
 Country countryByCode(String? code) => countries.firstWhere((c) => c.code == code, orElse: () => saudiArabia);
 

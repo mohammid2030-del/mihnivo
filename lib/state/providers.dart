@@ -726,7 +726,7 @@ Future<void> changeCountry(WidgetRef ref, String code) async {
       ));
   // الإجازة السنوية في الإمارات 30 يومًا بعد سنة خدمة
   final leaves = await ref.read(leavesProvider.future);
-  if (c.code == 'AE' && leaves.annualEntitlement < 30) await ref.read(leavesProvider.notifier).setEntitlement(30);
+  if ((c.code == 'AE' || c.code == 'BH') && leaves.annualEntitlement < 30) await ref.read(leavesProvider.notifier).setEntitlement(30);
   final salary = await ref.read(salaryProvider.future);
   final cfg = salary.config;
   if (cfg != null && cfg.country != c.code) {

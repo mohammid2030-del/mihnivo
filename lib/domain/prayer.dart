@@ -44,12 +44,14 @@ class OfficialTimetable {
   static final Map<String, OfficialTimetable> loaded = {};
 
   /// الدول التي لا نعرض فيها إلا الجدول الرسمي.
-  static const officialOnly = {'AE', 'QA'};
+  static const officialOnly = {'AE', 'QA', 'BH'};
 
   static OfficialTimetable? of(String country) => loaded[country];
 
   static OfficialTimetable? get ae => loaded['AE'];
   static set ae(OfficialTimetable? v) => v == null ? loaded.remove('AE') : loaded['AE'] = v;
+  static OfficialTimetable? get bh => loaded['BH'];
+  static set bh(OfficialTimetable? v) => v == null ? loaded.remove('BH') : loaded['BH'] = v;
   static OfficialTimetable? get qa => loaded['QA'];
   static set qa(OfficialTimetable? v) => v == null ? loaded.remove('QA') : loaded['QA'] = v;
 

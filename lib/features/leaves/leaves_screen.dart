@@ -84,7 +84,7 @@ class LeavesScreen extends ConsumerWidget {
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, d),
               child: Text(
-                  activeCountry.code == 'AE'
+                  activeCountry.code == 'AE' || activeCountry.code == 'BH'
                       ? '$d يوم${d == 30 ? ' (الحد الأدنى بعد سنة خدمة)' : ''}'
                       : activeCountry.code == 'QA'
                       ? '$d يوم${d == 21 ? ' (3 أسابيع: أقل من 5 سنوات)' : d == 28 ? ' (4 أسابيع: 5 سنوات فأكثر)' : ''}'

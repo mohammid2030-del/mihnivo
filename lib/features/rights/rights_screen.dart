@@ -667,6 +667,144 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             Text(notes[_probCase], style: TextStyle(fontSize: 13, color: context.pal.sub, height: 1.6)),
           ]);
         },
+      'bh_eos' => () {
+          final r = endOfServiceBahrain(wage: wage, start: start, end: _end);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            wageField,
+            dates(),
+            _result(
+              'المكافأة التقديرية',
+              '${money(r.due)} ${activeCountry.currency}',
+              note: 'مدة الخدمة ${r.years.toStringAsFixed(2)} سنة · أجر نصف شهر عن كل سنة من الثلاث الأولى، وشهر عن كل سنة بعدها، وأجزاء السنة بنسبتها. '
+                  'للوافدين: ما بعد 1 مارس 2024 تصرفه الهيئة العامة للتأمين الاجتماعي، وما قبله يدفعه صاحب العمل.',
+            ),
+          ]);
+        },
+      'bh_annual' => () {
+          final d = annualLeaveDaysBahrain(years);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            wageField,
+            dates(),
+            _result('إجازتك السنوية', d == 0 ? 'لا تستحق بعد' : '${trimNum(d)} يومًا',
+                note: years >= 1
+                    ? 'مدة الخدمة ${years.toStringAsFixed(1)} سنة · 30 يومًا على الأقل. قيمة الإجازة كاملة على أجرك: ${money(wage / 30 * d)} ${activeCountry.currency}'
+                    : 'قبل إتمام السنة: يومان ونصف عن كل شهر خدمة.'),
+          ]);
+        },
+      'bh_sick' => () {
+          final s = sickPayBahrain(_sickDays.round(), wage);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            wageField,
+            SliderRow(
+              label: 'أيام الإجازة المرضية خلال السنة (بعد 3 أشهر خدمة)',
+              value: _sickDays,
+              min: 1,
+              max: 120,
+              divisions: 119,
+              display: '${_sickDays.round()} يوم',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _sickDays = v),
+            ),
+            _result(
+              'أجرك عن هذه الأيام',
+              '${money(s.pay)} ${activeCountry.currency}',
+              note: '${s.fullDays} بأجر كامل · ${s.threeQuarterDays} بنصف الأجر · ${s.unpaidDays} دون أجر'
+                  '${s.beyondDays > 0 ? ' · ${s.beyondDays} يومًا تتجاوز 55 يومًا' : ''}',
+            ),
+          ]);
+        },
+      'bh_notice' => () {
+          final last = _end.add(Duration(days: _noticeDays.round()));
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SliderRow(
+              label: 'مدة الإشعار في عقدك',
+              value: _noticeDays,
+              min: 30,
+              max: 90,
+              divisions: 60,
+              display: '${_noticeDays.round()} يوم',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _noticeDays = v),
+            ),
+            OutlinedButton(
+              onPressed: () async {
+                final d = await _pick(_end);
+                if (d != null) setState(() => _end = d);
+              },
+              child: Text('تاريخ الإشعار: ${dayMonth(_end)} ${_end.year}'),
+            ),
+            _result('آخر يوم عمل تقريبًا', '${fullDate(last)} ${last.year}',
+                note: 'الإشعار 30 يومًا على الأقل (المادة 99)، ومن لا يلتزم به يدفع للطرف الآخر أجر مدة الإشعار أو ما تبقى منها. '
+                    'وأثناء إشعار صاحب العمل لك يوم كامل أو 8 ساعات أسبوعيًا بأجر للبحث عن عمل.'),
+            const SizedBox(height: 12),
+            wageField,
+            _result('بدل الإشعار إن لم يُلتزم به', '${money(wage / 30 * _noticeDays.round())} ${activeCountry.currency}'),
+          ]);
+        },
+      'bh_overtime' => () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            wageField,
+            SliderRow(
+              label: 'ساعات إضافية عادية',
+              value: _hours,
+              min: 0,
+              max: 100,
+              divisions: 100,
+              display: '${_hours.round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _hours = v),
+            ),
+            SliderRow(
+              label: 'منها بين 7 مساءً و7 صباحًا',
+              value: math.min(_night, _hours),
+              min: 0,
+              max: 100,
+              divisions: 100,
+              display: '${math.min(_night, _hours).round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _night = v),
+            ),
+            SliderRow(
+              label: 'ساعات يوم الراحة (دون يوم بديل)',
+              value: _rest,
+              min: 0,
+              max: 60,
+              divisions: 60,
+              display: '${_rest.round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _rest = v),
+            ),
+            _result(
+              'أجر العمل الإضافي (الحد الأدنى)',
+              '${money(overtimePayBahrain(wage: wage, dayHours: _hours - math.min(_night, _hours), nightHours: math.min(_night, _hours), restDayHours: _rest, dailyHours: salary?.dailyHours ?? 8))} ${activeCountry.currency}',
+              note: 'أجر الساعة (الأجر ÷ 30 ÷ ${trimNum(salary?.dailyHours ?? 8)}) + 25% نهارًا و+ 50% ليلًا، ويوم الراحة + 150%.',
+            ),
+          ]),
+      'bh_probation' => () {
+          final end = probationEndBahrain(start, _probMonths.round());
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton(
+              onPressed: () async {
+                final d = await _pick(start);
+                if (d != null) setState(() => _start = d);
+              },
+              child: Text('بداية العمل: ${dayMonth(start)} ${start.year}'),
+            ),
+            SliderRow(
+              label: 'مدة التجربة في عقدك',
+              value: _probMonths,
+              min: 1,
+              max: 6,
+              divisions: 5,
+              display: '${_probMonths.round()} ${_probMonths.round() <= 2 ? 'شهر' : 'أشهر'}',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _probMonths = v),
+            ),
+            _result('تنتهي التجربة في', '${fullDate(end)} ${end.year}',
+                note: _probMonths.round() > 3
+                    ? 'أكثر من 3 أشهر مسموح فقط للمهن التي يحددها الوزير، وبحد أقصى 6 أشهر.'
+                    : 'لا تزيد على 3 أشهر (6 لمهن يحددها الوزير)، ومرة واحدة لدى صاحب العمل نفسه. لكل طرف الإنهاء أثناءها بإخطار قبل يوم على الأقل.'),
+          ]);
+        },
       _ => () => const SizedBox.shrink(),
     };
 

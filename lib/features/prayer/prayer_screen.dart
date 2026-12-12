@@ -210,7 +210,10 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                   if (!dayPrayers.available)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text('لم يُنشر الجدول الرسمي لهذا التاريخ بعد. لا نعرض أوقاتًا محسوبة بدلًا منه.',
+                      child: Text(
+                          official == null
+                              ? 'لم يُضَف الجدول الرسمي لهذه الدولة بعد. لا نعرض أوقاتًا محسوبة بدلًا منه.'
+                              : 'لم يُنشر الجدول الرسمي لهذا التاريخ بعد. لا نعرض أوقاتًا محسوبة بدلًا منه.',
                           style: TextStyle(fontSize: 13, color: p.muted, height: 1.6)),
                     ),
                   for (var i = 0; i < dayPrayers.prayers.length; i++)

@@ -113,6 +113,8 @@ class FakeSalary extends SalaryNotifier {
           ? const SalaryConfig(basic: 9000, housing: 3500, transport: 800, gosiMode: 0, payday: 27, country: 'AE')
           : variant == 4
           ? const SalaryConfig(basic: 10000, housing: 4000, transport: 1000, gosiMode: 0, payday: 27, country: 'QA')
+          : variant == 5
+          ? const SalaryConfig(basic: 700, housing: 200, transport: 60, gosiMode: 0, payday: 27, country: 'BH')
           : const SalaryConfig(basic: 11000, housing: 2750, transport: 1100, gosiMode: 1, payday: 27),
       {
         '${last.year}-${last.month.toString().padLeft(2, '0')}': 13409.38,
@@ -335,7 +337,7 @@ class FakeGeoLog extends GeoLogNotifier {
 
 Widget app(Widget home, {required bool dark, int variant = 0}) {
   // variant 3 = وضع الإمارات، 4 = وضع قطر
-  activeCountry = variant == 3 ? uae : (variant == 4 ? qatar : saudiArabia);
+  activeCountry = variant == 3 ? uae : (variant == 4 ? qatar : (variant == 5 ? bahrain : saudiArabia));
   return _app(home, dark: dark, variant: variant);
 }
 
@@ -451,6 +453,11 @@ void main() {
     '53_qa_schedule': (const Scaffold(body: ScheduleScreen()), 1300),
     '54_qa_events': (const EventsScreen(), 1700),
     '55_qa_prayer': (const PrayerScreen(), 1000),
+    '56_bh_salary': (const Scaffold(body: SalaryScreen()), 1300),
+    '57_bh_rights': (const RightsScreen(), 1500),
+    '58_bh_schedule': (const Scaffold(body: ScheduleScreen()), 1300),
+    '59_bh_events': (const EventsScreen(), 1300),
+    '60_bh_prayer': (const PrayerScreen(), 900),
   };
 
   for (final dark in [true, false]) {
@@ -460,7 +467,7 @@ void main() {
         tester.view.physicalSize = Size(390 * 2, e.value.$2 * 2);
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(app(e.value.$1, dark: dark, variant: e.key == '21_home_hidden_money' ? 1 : (e.key == '41_home_geo_away' ? 2 : (e.key.contains('_ae_') ? 3 : (e.key.contains('_qa_') ? 4 : 0)))));
+        await tester.pumpWidget(app(e.value.$1, dark: dark, variant: e.key == '21_home_hidden_money' ? 1 : (e.key == '41_home_geo_away' ? 2 : (e.key.contains('_ae_') ? 3 : (e.key.contains('_qa_') ? 4 : (e.key.contains('_bh_') ? 5 : 0))))));
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 200));
         }

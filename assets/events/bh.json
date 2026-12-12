@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "country": "BH",
+ "updatedAt": "2026-12-12",
+ "note": "كل فعالية لها مصدر. «رسمي» يعني موقع الجهة المنظمة أو موقعًا حكوميًا، و«خبر» يعني تقريرًا صحفيًا ينقل إعلان الجهة المنظمة. الأوقات تُعرض فقط إذا أعلنتها الجهة المنظمة. لا نضيف فعالية تتعارض مواعيدها بين المصادر.",
+ "events": [
+  {
+   "id": "f1-testing-2027",
+   "title": "التجارب الرسمية قبل موسم الفورمولا 1 2027",
+   "kind": "other",
+   "sector": "tourism",
+   "city": "الصخير",
+   "venue": "حلبة البحرين الدولية",
+   "organizer": "الفورمولا 1",
+   "start": "2027-02-24",
+   "end": "2027-02-27",
+   "hours": null,
+   "status": "scheduled",
+   "previous": null,
+   "note": "تجارب الفرق قبل انطلاق الموسم.",
+   "source": {
+    "url": "https://www.formula1.com/en/racing/2027",
+    "label": "الموقع الرسمي للفورمولا 1",
+    "kind": "official"
+   },
+   "verifiedAt": "2026-12-12"
+  },
+  {
+   "id": "bahrain-gp-2027",
+   "title": "جائزة البحرين الكبرى للفورمولا 1 2027",
+   "kind": "other",
+   "sector": "tourism",
+   "city": "الصخير",
+   "venue": "حلبة البحرين الدولية",
+   "organizer": "الفورمولا 1",
+   "start": "2027-03-12",
+   "end": "2027-03-14",
+   "hours": null,
+   "status": "scheduled",
+   "previous": null,
+   "note": "الجولة الأولى من موسم 2027، وأول سباق سرعة (Sprint) في البحرين.",
+   "source": {
+    "url": "https://www.formula1.com/en/racing/2027",
+    "label": "الموقع الرسمي للفورمولا 1",
+    "kind": "official"
+   },
+   "verifiedAt": "2026-12-12"
+  }
+ ]
+}

@@ -55,7 +55,7 @@ class SalaryConfig {
   double get gosi {
     final c = rules;
     final rate = c.pensionRates[gosiMode.clamp(0, c.pensionRates.length - 1)];
-    if (c.code == 'AE') return gross * rate;
+    if (c.code == 'AE' || c.code == 'BH') return gross * rate;
     if (c.code == 'QA') return (gross.clamp(0, 100000)).toDouble() * rate; // بحد أعلى 100,000 ريال شهريًا
     final base = (basic + housing).clamp(0, 45000).toDouble();
     return base * rate;
@@ -69,6 +69,7 @@ class SalaryConfig {
   double get overtimeHourly => switch (rules.overtime) {
         OvertimeRule.saudi => hourlyActual + 0.5 * hourlyBasic,
         OvertimeRule.uae || OvertimeRule.qatar => hourlyBasic * 1.25,
+        OvertimeRule.bahrain => hourlyActual * 1.25,
       };
 
   /// أجر الساعة في يوم الراحة (الإمارات: الأساسي + 50%، السعودية: كالعمل الإضافي).
@@ -76,6 +77,7 @@ class SalaryConfig {
         OvertimeRule.saudi => overtimeHourly,
         OvertimeRule.uae => hourlyBasic * 1.5,
         OvertimeRule.qatar => hourlyBasic * 2.5,
+        OvertimeRule.bahrain => hourlyActual * 2.5,
       };
 
   Map<String, dynamic> toJson() => {
