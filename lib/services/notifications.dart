@@ -12,6 +12,7 @@ import '../domain/life.dart';
 import '../domain/ready.dart';
 import '../domain/schedule.dart';
 import '../state/providers.dart';
+import 'events_service.dart';
 
 /// إشعارات محلية بالكامل: تُجدول على الجهاز بدون أي خادم.
 class NotificationService {
@@ -72,6 +73,12 @@ class NotificationService {
   }
 
   static const liveId = 9000;
+
+  /// إشعار فوري (مثل تغيّر موعد فعالية تتابعها). المعرّفات 9100 فما فوق.
+  Future<void> showNow(int id, String title, String body) async {
+    await init();
+    await _plugin.show(id, title, body, _details);
+  }
 
   /// إشعار مستمر في أندرويد أثناء الدوام، بعدّاد تنازلي يحدّثه النظام بنفسه (بدون استهلاك بطارية من التطبيق).
   Future<void> showLive({required DateTime end, required String title, required String body}) async {
@@ -173,9 +180,16 @@ final notificationSyncProvider = FutureProvider<int>((ref) async {
   final ready = await ref.watch(readyProvider.future);
   final life = await ref.watch(lifeProvider.future);
   final goals = await ref.watch(goalsProvider.future);
+  EventsView? events;
+  try {
+    events = await ref.watch(eventsProvider.future);
+  } catch (_) {}
   final pattern = profile.pattern;
   if (pattern == null) return 0;
-  return NotificationService.instance.reschedule(pattern, prefs, ready, extras: personalReminders(life, goals, DateTime.now()));
+  final now = DateTime.now();
+  final extras = [...personalReminders(life, goals, now), if (events != null) ...eventReminders(events, now)]
+    ..sort((a, b) => a.$1.compareTo(b.$1));
+  return NotificationService.instance.reschedule(pattern, prefs, ready, extras: extras);
 });
 
 /// يُظهر الإشعار المستمر عند وجود حضور مفتوح ويُخفيه عند الانصراف (ويستعيده بعد إعادة فتح التطبيق).

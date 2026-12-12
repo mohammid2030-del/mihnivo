@@ -55,6 +55,9 @@ import 'package:mihnivo/features/settings/settings_screen.dart';
 import 'package:mihnivo/features/shell.dart';
 import 'package:mihnivo/features/vault/vault_screen.dart';
 import 'package:mihnivo/features/workcost/work_cost_screen.dart';
+import 'package:mihnivo/domain/events.dart';
+import 'package:mihnivo/features/events/events_screen.dart';
+import 'package:mihnivo/services/events_service.dart';
 import 'package:mihnivo/services/markets.dart';
 import 'package:mihnivo/services/notifications.dart';
 import 'package:mihnivo/state/providers.dart';
@@ -305,6 +308,17 @@ class FakeGeoState extends GeoStateNotifier {
   Future<void> save(GeoState v) async => state = AsyncData(v);
 }
 
+class FakeEventsPrefs extends EventsPrefsNotifier {
+  @override
+  Future<EventsPrefs> build() async => const EventsPrefs(
+        followed: ['leap-2027', 'hci-2027'],
+        changes: [EventChange('leap-2027', 'مؤتمر ليب التقني LEAP 2027', ChangeType.dates, 'مثال توضيحي لشكل التنبيه في لقطة الاختبار')],
+        changesSeen: false,
+      );
+  @override
+  Future<void> save(EventsPrefs v) async => state = AsyncData(v);
+}
+
 class FakeGeoLog extends GeoLogNotifier {
   @override
   Future<GeoLog> build() async => const GeoLog();
@@ -336,6 +350,9 @@ Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
         geoSettingsProvider.overrideWith(() => FakeGeoSettings(variant == 2)),
         geoStateProvider.overrideWith(() => FakeGeoState(variant == 2)),
         geoLogProvider.overrideWith(FakeGeoLog.new),
+        eventsPrefsProvider.overrideWith(FakeEventsPrefs.new),
+        bundledEventsProvider.overrideWith((ref) async => EventsPack.parse(File('assets/events/sa.json').readAsStringSync())),
+        eventsAgentProvider.overrideWith((ref) {}),
         marketDataProvider.overrideWith((ref) async => MarketData(GoldPrice(455.20, fixedNow.subtract(const Duration(minutes: 5))), fixedNow)),
       ],
       child: MaterialApp(
@@ -399,7 +416,8 @@ void main() {
     '39_share_prism': (const ShareStudioScreen(initial: CardKind.anniversary, initialStyle: CardStyle.prism, initialSize: CardSize.square), 1500),
     '40_journey_cinematic': (const CinematicJourney(), 844),
     '41_home_geo_away': (const Shell(), 900),
-    '42_privacy': (const PrivacyScreen(), 2600),
+    '42_privacy': (const PrivacyScreen(), 2700),
+    '43_events': (const EventsScreen(), 2300),
   };
 
   for (final dark in [true, false]) {

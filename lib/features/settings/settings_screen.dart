@@ -237,7 +237,7 @@ class SettingsScreen extends ConsumerWidget {
               ListRow(label: 'حذف جميع البيانات', color: p.red, last: true, onTap: () => _confirmWipe(context, ref)),
             ]),
             const SizedBox(height: 16),
-            Center(child: Text('Mihnivo 1.8.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
+            Center(child: Text('Mihnivo 1.9.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
           ],
         ),
       ),

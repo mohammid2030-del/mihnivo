@@ -4,7 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../domain/events.dart';
 import '../../domain/occasions.dart';
+import '../../services/events_service.dart';
+import '../events/events_screen.dart' show showEventDetails;
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
@@ -74,6 +77,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final occ = occasionsBetween(_anchor.subtract(const Duration(days: 7)), DateTime(_anchor.year + (_view == 2 ? 1 : 0), _anchor.month + (_view == 2 ? 0 : 2)),
         kinds: kinds);
     final selOcc = occasionsOn(occ, _selected);
+    final evs = ref.watch(eventsProvider).valueOrNull?.pack.events ?? const <SaEvent>[];
+    final selEv = eventsOn(evs, _selected);
     final periodEnd = switch (_view) {
       0 => _anchor.add(const Duration(days: 7)),
       1 => DateTime(_anchor.year, _anchor.month + 1),
@@ -93,10 +98,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       final leave = leaves?.isOnLeave(day) ?? false;
       final dayOcc = occasionsOn(occ, day);
       final holiday = isOfficialHoliday(occ, day);
+      final dayEv = eventsOn(evs, day);
       return Semantics(
         button: true,
         selected: isSel,
-        label: '${dayMonth(day)}، ${leave ? 'إجازة' : kind.label}${dayOcc.isEmpty ? '' : '، ${dayOcc.map((o) => o.title).join('، ')}'}',
+        label: '${dayMonth(day)}، ${leave ? 'إجازة' : kind.label}${dayOcc.isEmpty ? '' : '، ${dayOcc.map((o) => o.title).join('، ')}'}${dayEv.isEmpty ? '' : '، ${dayEv.map((e) => e.title).join('، ')}'}',
         child: InkWell(
           onTap: () => setState(() => _selected = day),
           borderRadius: BorderRadius.circular(12),
@@ -128,6 +134,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   top: 4,
                   end: 4,
                   child: Container(width: 6, height: 6, decoration: BoxDecoration(color: Color(dayOcc.first.kind.color), shape: BoxShape.circle)),
+                ),
+              if (dayEv.isNotEmpty)
+                PositionedDirectional(
+                  top: 4,
+                  start: 4,
+                  child: Container(width: 6, height: 6, decoration: const BoxDecoration(color: AppColors.violet, shape: BoxShape.circle)),
                 ),
             ]),
           ),
@@ -165,6 +177,8 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                       ),
                       for (final o in occasionsOn(occ, d))
                         Text(o.title, style: TextStyle(fontSize: 11.5, color: Color(o.kind.color), fontWeight: FontWeight.w600)),
+                      for (final e in eventsOn(evs, d))
+                        Text('◆ ${e.title}', style: const TextStyle(fontSize: 11.5, color: AppColors.violet, fontWeight: FontWeight.w600)),
                     ]),
                   ),
                 ]),
@@ -261,7 +275,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               const GeoBanner(),
               const LiveMiniCard(),
               const SizedBox(height: 10),
-              FeatureGrid(items: [for (final id in const ['attendance', 'geo', 'leaves', 'rights', 'prayer', 'ready']) featureById(id)]),
+              FeatureGrid(items: [for (final id in const ['attendance', 'geo', 'leaves', 'events', 'rights', 'prayer', 'ready', 'life']) featureById(id)]),
               const SizedBox(height: 14),
             ],
             Segmented(labels: const ['أسبوع', 'شهر', 'سنة'], index: _view, onChanged: _setView),
@@ -294,6 +308,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               for (final k in usedKinds) _legend(context, k.color, k.label),
               _legend(context, AppColors.green, 'إجازة'),
               _legend(context, Color(OccasionKind.holiday.color), 'مناسبة'),
+              _legend(context, AppColors.violet, 'مؤتمر أو معرض'),
             ]),
             const SizedBox(height: 12),
             GlassCard(
@@ -319,6 +334,14 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                         Text('${o.isHoliday ? '🎉 ' : ''}${o.title}${o.hijri ? ' (تقديري)' : ''}',
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(o.kind.color))),
                         if (o.note != null) Text(o.note!, style: TextStyle(fontSize: 11.5, color: p.muted, height: 1.5)),
+                      ],
+                      for (final e in selEv) ...[
+                        const SizedBox(height: 6),
+                        InkWell(
+                          onTap: () => showEventDetails(context, e),
+                          child: Text('◆ ${e.title} · ${e.hours?.label ?? e.kind.label}',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.violet, decoration: TextDecoration.underline)),
+                        ),
                       ],
                     ]),
                   ),

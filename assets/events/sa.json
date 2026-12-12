@@ -1,0 +1,176 @@
+{
+  "version": 1,
+  "country": "SA",
+  "updatedAt": "2026-12-12",
+  "note": "كل فعالية لها مصدر. «رسمي» يعني موقع الجهة المنظمة أو موقعًا حكوميًا، و«خبر» يعني تقريرًا صحفيًا ينقل إعلان الجهة المنظمة. الأوقات تُعرض فقط إذا أعلنتها الجهة المنظمة.",
+  "events": [
+    {
+      "id": "rbf-2026",
+      "title": "معرض الرياض الدولي للكتاب 2026",
+      "kind": "exhibition",
+      "sector": "culture",
+      "city": "الرياض",
+      "venue": "حرم جامعة الملك سعود",
+      "organizer": "هيئة الأدب والنشر والترجمة",
+      "start": "2026-12-10",
+      "end": "2026-12-19",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": "شعار هذه النسخة «الرياض تقرأ».",
+      "source": {
+        "url": "https://www.arabnews.com/saudi-arabia/riyadh-to-welcome-literary-voices-from-around-the-world-3001680",
+        "label": "عرب نيوز نقلًا عن هيئة الأدب والنشر والترجمة",
+        "kind": "news"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "philosophy-2026",
+      "title": "مؤتمر الرياض الدولي للفلسفة (النسخة السادسة)",
+      "kind": "conference",
+      "sector": "culture",
+      "city": "الرياض",
+      "venue": "ضمن معرض الرياض الدولي للكتاب",
+      "organizer": "هيئة الأدب والنشر والترجمة",
+      "start": "2026-12-13",
+      "end": "2026-12-14",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": null,
+      "source": {
+        "url": "https://sabq.org/article/l6v7e1y",
+        "label": "صحيفة سبق",
+        "kind": "news"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "fmf-2027",
+      "title": "مؤتمر التعدين الدولي 2027 (النسخة السادسة)",
+      "kind": "conference",
+      "sector": "mining",
+      "city": "الرياض",
+      "venue": null,
+      "organizer": "وزارة الصناعة والثروة المعدنية",
+      "start": "2027-01-12",
+      "end": "2027-01-14",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": "يُعرف أيضًا باسم منتدى مستقبل المعادن (FMF).",
+      "source": {
+        "url": "https://futuremineralsforum.com",
+        "label": "الموقع الرسمي للمؤتمر",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "smf-2027",
+      "title": "المنتدى السعودي للإعلام 2027 (النسخة السادسة)",
+      "kind": "forum",
+      "sector": "media",
+      "city": "الرياض",
+      "venue": null,
+      "organizer": null,
+      "start": "2027-02-01",
+      "end": "2027-02-03",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": "يوافق 24 إلى 26 شعبان 1448هـ حسب الإعلان.",
+      "source": {
+        "url": "https://sabq.org/article/jzimtr2",
+        "label": "صحيفة سبق",
+        "kind": "news"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "hci-2027",
+      "title": "مؤتمر مبادرة القدرات البشرية 2027",
+      "kind": "conference",
+      "sector": "careers",
+      "city": "الرياض",
+      "venue": "مركز الملك عبدالعزيز الدولي للمؤتمرات",
+      "organizer": "برنامج تنمية القدرات البشرية",
+      "start": "2027-04-12",
+      "end": "2027-04-13",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": null,
+      "source": {
+        "url": "https://humancapabilityinitiative.org/ar/faq",
+        "label": "الموقع الرسمي للمؤتمر",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "leap-2027",
+      "title": "مؤتمر ليب التقني LEAP 2027",
+      "kind": "conference",
+      "sector": "tech",
+      "city": "الرياض",
+      "venue": "مركز الرياض للمعارض والمؤتمرات (ملهم)",
+      "organizer": "وزارة الاتصالات وتقنية المعلومات",
+      "start": "2027-04-12",
+      "end": "2027-04-15",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": "النسخة السابقة (2026) أُجّلت من أبريل إلى 31 أغسطس – 3 سبتمبر 2026.",
+      "source": {
+        "url": "https://onegiantleap.com/news/press-and-media?page=2",
+        "label": "الموقع الرسمي للمؤتمر",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "big5-2027-may",
+      "title": "معرض البناء Big 5 Construct Saudi (مايو 2027)",
+      "kind": "exhibition",
+      "sector": "construction",
+      "city": "الرياض",
+      "venue": "مركز واجهة الرياض للمعارض والمؤتمرات",
+      "organizer": null,
+      "start": "2027-05-24",
+      "end": "2027-05-27",
+      "hours": { "from": "16:00", "to": "22:00" },
+      "status": "scheduled",
+      "previous": null,
+      "note": null,
+      "source": {
+        "url": "https://www.big5constructsaudi.com/plan-your-visit/",
+        "label": "الموقع الرسمي للمعرض",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "big5-2027-sep",
+      "title": "معرض البناء Big 5 Construct Saudi (سبتمبر 2027)",
+      "kind": "exhibition",
+      "sector": "construction",
+      "city": "الرياض",
+      "venue": "مركز واجهة الرياض للمعارض والمؤتمرات",
+      "organizer": null,
+      "start": "2027-09-19",
+      "end": "2027-09-22",
+      "hours": { "from": "16:00", "to": "22:00" },
+      "status": "scheduled",
+      "previous": null,
+      "note": null,
+      "source": {
+        "url": "https://www.big5constructsaudi.com/plan-your-visit/",
+        "label": "الموقع الرسمي للمعرض",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    }
+  ]
+}

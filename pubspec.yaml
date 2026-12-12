@@ -1,7 +1,7 @@
 name: mihnivo
 description: "مهنيفو — عملك. حياتك. مستقبلك."
 publish_to: 'none'
-version: 1.8.0+9
+version: 1.9.0+10
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -41,6 +41,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/rights/
+    - assets/events/
   fonts:
     - family: IBMPlexSansArabic
       fonts:

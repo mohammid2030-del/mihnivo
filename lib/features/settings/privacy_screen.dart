@@ -27,6 +27,7 @@ const _ar = [
     '• الإجازات، والمواعيد والمناسبات والمهام، والأهداف، وسجلات النوم التي تدخلها يدويًا.',
     '• اليوميات الوظيفية ومرفقاتها، والمستندات التي تضيفها إلى الخزنة.',
     '• حدود موقع العمل التي ترسمها، وسجل الحضور التلقائي بالموقع (إن فعّلته).',
+    '• الفعاليات التي تتابعها، وآخر نسخة نزّلتها من قائمة الفعاليات.',
     '• تفضيلاتك وإعداداتك.',
     'سجلات النوم ومؤشر التوازن أدوات تنظيم شخصية، وليست بيانات أو تشخيصات طبية.',
   ]),
@@ -42,6 +43,7 @@ const _ar = [
     'يعمل التطبيق دون اتصال، ولا يتصل بالإنترنت إلا في الحالات التالية، ولا تحتوي أيٌّ منها على بياناتك الشخصية:',
     '• سعر الذهب في قسم الأسواق: طلب السعر من xaus.com، ويرى الخادم عنوان الإنترنت (IP).',
     '• الخريطة عند تحديد موقع العمل: طلب صور الخريطة من OpenStreetMap، ويرى الخادم عنوان الإنترنت ومنطقة الخريطة، لا موقعك المسجل ولا حدود موقع عملك.',
+    '• قائمة المؤتمرات والفعاليات (اختياري): عند ضغطك «تحديث الآن» أو تفعيلك التحديث التلقائي، يُنزَّل ملف القائمة من GitHub (raw.githubusercontent.com) ويرى الخادم عنوان الإنترنت فقط. لا يُرسَل أي شيء عنك ولا عن الفعاليات التي تتابعها.',
     '• روابط المصادر الرسمية: تُفتح في متصفحك عند ضغطك عليها وتخضع لسياسة الموقع المعني.',
     '• المشاركة: ما تختار مشاركته فقط، والمبالغ مخفية افتراضيًا في بطاقات المشاركة.',
     '• النسخة الاحتياطية: ملف مشفّر بكلمة مرورك تحفظه أنت حيث تشاء، ولا نستطيع فتحه.',
@@ -53,7 +55,7 @@ const _ar = [
     '• الموقع طوال الوقت (اختياري): الحضور والانصراف التلقائي.',
     '• البصمة أو رمز الجهاز: قفل التطبيق والخزنة واليوميات، والمصادقة كلها داخل نظام جهازك.',
     '• الملفات: عند اختيارك مستندًا أو صورة، أو استعادة نسخة احتياطية.',
-    '• الإنترنت: سعر الذهب وصور الخريطة فقط.',
+    '• الإنترنت: سعر الذهب وصور الخريطة وتحديث قائمة الفعاليات (اختياري) فقط.',
     '• التشغيل بعد إعادة تشغيل الجهاز: إعادة جدولة التذكيرات ومراقبة موقع العمل.',
   ]),
   _Sec('كيف نحمي بياناتك', [
@@ -82,13 +84,13 @@ const _en = [
     'Mihnivo keeps your data on your device. It requires no account, sends none of your data to us or anyone else, and contains no ads, trackers, analytics or crash-reporting tools. Developed by Mohammed Almaghrabi.',
   ]),
   _Sec('Data stored on your device', [
-    'Your name, work schedule, attendance and breaks, overtime, salary details you enter, work costs, leaves, events, goals, manually logged sleep, journal entries and attachments, vault documents, the workplace boundary you draw, automatic attendance history and settings — stored locally in an encrypted database. We never receive it. Sleep and balance features are not medical data or diagnosis.',
+    'Your name, work schedule, attendance and breaks, overtime, salary details you enter, work costs, leaves, events, goals, manually logged sleep, journal entries and attachments, vault documents, the workplace boundary you draw, automatic attendance history, the conferences you follow and settings — stored locally in an encrypted database. We never receive it. Sleep and balance features are not medical data or diagnosis.',
   ]),
   _Sec('Location', [
     'Optional, only when you enable Smart Location Attendance. Foreground location places the map; background location detects entering and leaving your workplace to record attendance while the app is closed. Processed on the device only; no movement history is kept and your location is never sent to us or anyone. On Android, monitoring uses system location services (Google Play services), governed by your device settings and Google’s privacy policy.',
   ]),
   _Sec('What leaves your device', [
-    'Only: a gold-price request to xaus.com; OpenStreetMap tile requests when the map is shown (they see your IP and map area, not your saved location); official links you tap; content you choose to share (amounts hidden by default); and backups you export, encrypted with your own password. We do not sell or share data.',
+    'Only: a gold-price request to xaus.com; OpenStreetMap tile requests when the map is shown (they see your IP and map area, not your saved location); an optional download of the events list file from GitHub (raw.githubusercontent.com) when you tap Update or enable auto-update (it sees your IP only; nothing about you or the events you follow is sent); official links you tap; content you choose to share (amounts hidden by default); and backups you export, encrypted with your own password. We do not sell or share data.',
   ]),
   _Sec('Security & control', [
     'Encrypted database with its key in Android Keystore / iOS Keychain; vault and journal attachments with AES-256-GCM; exported backups with AES-256-GCM and a PBKDF2-derived key; optional hiding from recent apps and blocking screenshots on Android; system cloud backup disabled. Settings → Delete all data permanently removes everything; uninstalling also removes app data. We keep no copy and cannot recover deleted data.',
