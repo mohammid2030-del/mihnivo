@@ -44,7 +44,7 @@ class OfficialTimetable {
   static final Map<String, OfficialTimetable> loaded = {};
 
   /// الدول التي لا نعرض فيها إلا الجدول الرسمي.
-  static const officialOnly = {'AE', 'QA', 'BH'};
+  static const officialOnly = {'AE', 'QA'};
 
   static OfficialTimetable? of(String country) => loaded[country];
 

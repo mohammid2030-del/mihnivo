@@ -112,12 +112,15 @@ void main() {
   });
 
   group('مواقيت الصلاة في البحرين', () {
-    test('لا يُعرض أي وقت محسوب دون الجدول الرسمي', () {
-      OfficialTimetable.bh = null;
+    test('تُحسب بتقويم أم القرى على الجهاز', () {
       final manama = cities.firstWhere((c) => c.name == 'المنامة');
-      expect(prayersFor(DateTime(2026, 12, 12), manama).available, isFalse);
-      expect(nextPrayer(DateTime(2026, 12, 12, 9), manama), isNull);
-      expect(prayerSourceLabel(manama), 'لا يتوفر جدول رسمي');
+      final d = prayersFor(DateTime(2026, 12, 12), manama);
+      expect(d.available, isTrue);
+      expect(d.official, isFalse);
+      expect(prayerSourceLabel(manama), contains('أم القرى'));
+      for (var i = 1; i < d.prayers.length; i++) {
+        expect(d.prayers[i - 1].time.isBefore(d.prayers[i].time), isTrue);
+      }
     });
   });
 }
