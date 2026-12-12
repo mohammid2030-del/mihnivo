@@ -55,7 +55,7 @@ import 'package:mihnivo/features/settings/settings_screen.dart';
 import 'package:mihnivo/features/shell.dart';
 import 'package:mihnivo/features/vault/vault_screen.dart';
 import 'package:mihnivo/features/workcost/work_cost_screen.dart';
-import 'package:mihnivo/domain/events.dart';
+import 'package:mihnivo/domain/events.dart' show EventsPack, EventChange, ChangeType;
 import 'package:mihnivo/features/events/events_screen.dart';
 import 'package:mihnivo/services/events_service.dart';
 import 'package:mihnivo/services/markets.dart';
