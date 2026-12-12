@@ -84,6 +84,8 @@ void main() {
     test('قادمة، جارية، منتهية', () {
       expect(timingOf(e, DateTime(2027, 1, 11, 20)).label(e), 'تبدأ غدًا');
       expect(timingOf(e, DateTime(2027, 1, 2)).label(e), 'بعد 10 أيام');
+      expect(timingOf(e, DateTime(2026, 12, 12)).label(e), 'بعد شهر تقريبًا');
+      expect(timingOf(e, DateTime(2026, 11, 12)).label(e), 'بعد شهرين تقريبًا');
       final on = timingOf(e, DateTime(2027, 1, 13, 9));
       expect(on.phase, EventPhase.ongoing);
       expect(on.label(e), 'قائمة الآن · اليوم 2 من 3');

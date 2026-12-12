@@ -111,6 +111,8 @@ String rangeLabel(DateTime a, DateTime b) {
   return '${dayMonth(a)} ${a.year} – ${dayMonth(b)} ${b.year}';
 }
 
+String monthsWord(int n) => n <= 1 ? 'شهر' : n == 2 ? 'شهرين' : n <= 10 ? '$n أشهر' : '$n شهرًا';
+
 String daysWord(int n) => n == 1 ? 'يوم واحد' : n == 2 ? 'يومان' : n <= 10 ? '$n أيام' : '$n يومًا';
 
 class EventsPack {
@@ -230,7 +232,7 @@ class EventTiming {
         EventPhase.postponed => 'مؤجلة، والموعد الجديد لم يُعلن',
         EventPhase.ended => 'انتهت',
         EventPhase.ongoing => e.days == 1 ? 'قائمة اليوم' : 'قائمة الآن · اليوم $dayIndex من ${e.days}',
-        EventPhase.upcoming => daysLeft == 1 ? 'تبدأ غدًا' : daysLeft <= 30 ? 'بعد ${daysWord(daysLeft)}' : 'بعد ${(daysLeft / 30).round()} ${(daysLeft / 30).round() <= 2 ? 'شهر' : 'أشهر'} تقريبًا',
+        EventPhase.upcoming => daysLeft == 1 ? 'تبدأ غدًا' : daysLeft <= 30 ? 'بعد ${daysWord(daysLeft)}' : 'بعد ${monthsWord((daysLeft / 30).round())} تقريبًا',
       };
 }
 
