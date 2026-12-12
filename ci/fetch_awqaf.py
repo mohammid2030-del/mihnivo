@@ -17,16 +17,16 @@ from datetime import date, datetime, timezone
 API = "https://mobileappapi.awqaf.gov.ae/APIS/v3"
 OUT = "assets/prayer/ae.json"
 
-# مدن التطبيق ← اسم المنطقة في بيانات الهيئة (يُطابق بالاسم الإنجليزي)
+# مدن التطبيق ← رقم المنطقة في بيانات الهيئة (ويُتحقق من الاسم العربي)
 CITIES = {
-    "أبوظبي": "Abu Dhabi",
-    "دبي": "Dubai",
-    "الشارقة": "Sharjah",
-    "عجمان": "Ajman",
-    "العين": "Al Ain",
-    "رأس الخيمة": "Ras Al Khaimah",
-    "الفجيرة": "Fujairah",
-    "أم القيوين": "Umm Al Quwain",
+    "أبوظبي": (1, "أبوظبي"),
+    "العين": (2, "العين"),
+    "دبي": (32, "دبي"),
+    "الشارقة": (33, "الشارقة"),
+    "عجمان": (41, "عجمان"),
+    "أم القيوين": (44, "أم القيوين"),
+    "رأس الخيمة": (45, "رأس الخيمة"),
+    "الفجيرة": (52, "الفجيرة"),
 }
 
 
@@ -97,13 +97,10 @@ def main():
         print(" ", k, areas[k])
 
     pick = {}
-    for ar, en in CITIES.items():
-        cand = [k for k, a in areas.items() if a["en"].strip().lower() == en.lower()]
-        if not cand:
-            cand = [k for k, a in areas.items() if a["emirate"].strip().lower() == en.lower()]
-        if not cand:
-            raise SystemExit(f"لم توجد منطقة لـ {en}")
-        pick[ar] = sorted(cand)[0]
+    for ar, (aid, name) in CITIES.items():
+        if aid not in areas or areas[aid]["ar"].strip() != name:
+            raise SystemExit(f"تغيّر ترقيم المناطق: {ar} {aid} {areas.get(aid)}")
+        pick[ar] = aid
     print("mapping:", pick)
 
     by = defaultdict(dict)
