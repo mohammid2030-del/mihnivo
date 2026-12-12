@@ -121,7 +121,7 @@ class PrefsNotifier extends AsyncNotifier<Prefs> {
     return raw == null ? const Prefs() : Prefs.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   }
 
-  Future<void> update(Prefs p) async {
+  Future<void> save(Prefs p) async {
     final db = await ref.read(databaseProvider.future);
     await db.setSetting('prefs', jsonEncode(p.toJson()));
     state = AsyncData(p);

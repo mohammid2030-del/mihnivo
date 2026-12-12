@@ -46,7 +46,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
       ),
     );
-    if (i != null) await ref.read(prefsProvider.notifier).update(prefs.copyWith(cityIndex: i));
+    if (i != null) await ref.read(prefsProvider.notifier).save(prefs.copyWith(cityIndex: i));
   }
 
   @override
@@ -124,7 +124,7 @@ class SettingsScreen extends ConsumerWidget {
                 activeColor: AppColors.green,
                 title: const Text('تذكير قبل الدوام وعند نهايته'),
                 subtitle: Text('قبل البداية بـ ${prefs.shiftLeadMinutes} دقيقة', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-                onChanged: (v) => prefsN.update(prefs.copyWith(notifyShift: v)),
+                onChanged: (v) => prefsN.save(prefs.copyWith(notifyShift: v)),
               ),
               if (prefs.notifyShift)
                 Padding(
@@ -132,7 +132,7 @@ class SettingsScreen extends ConsumerWidget {
                   child: Segmented(
                     labels: const ['15 د', '30 د', '60 د'],
                     index: prefs.shiftLeadMinutes <= 15 ? 0 : (prefs.shiftLeadMinutes <= 30 ? 1 : 2),
-                    onChanged: (i) => prefsN.update(prefs.copyWith(shiftLeadMinutes: const [15, 30, 60][i])),
+                    onChanged: (i) => prefsN.save(prefs.copyWith(shiftLeadMinutes: const [15, 30, 60][i])),
                   ),
                 ),
               const Divider(height: 1, color: AppColors.divider),
@@ -141,7 +141,7 @@ class SettingsScreen extends ConsumerWidget {
                 activeColor: AppColors.green,
                 title: const Text('تذكير بالصلاة أثناء الدوام'),
                 subtitle: const Text('قبل الصلاة بـ 10 دقائق', style: TextStyle(color: AppColors.muted, fontSize: 12)),
-                onChanged: (v) => prefsN.update(prefs.copyWith(notifyPrayer: v)),
+                onChanged: (v) => prefsN.save(prefs.copyWith(notifyPrayer: v)),
               ),
             ]),
           ),
