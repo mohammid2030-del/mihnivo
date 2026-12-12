@@ -7,6 +7,8 @@ import '../core/format.dart';
 import '../data/models.dart';
 import '../domain/prayer.dart';
 import '../domain/live.dart';
+import '../domain/goals.dart';
+import '../domain/life.dart';
 import '../domain/ready.dart';
 import '../domain/schedule.dart';
 import '../state/providers.dart';
@@ -110,17 +112,25 @@ class NotificationService {
   }
 
   /// يعيد جدولة إشعارات 7 أيام قادمة (لا يمس إشعار الدوام المباشر).
-  Future<int> reschedule(WorkPattern pattern, Prefs prefs, ReadyConfig ready) async {
+  Future<int> reschedule(WorkPattern pattern, Prefs prefs, ReadyConfig ready,
+      {List<(DateTime, String, String)> extras = const []}) async {
     await init();
     for (final p in await _plugin.pendingNotificationRequests()) {
       if (p.id < liveId) await _plugin.cancel(p.id);
     }
-    if (!prefs.notifyShift && !prefs.notifyPrayer && !ready.notify) return 0;
+    if (!prefs.notifyShift && !prefs.notifyPrayer && !ready.notify && extras.isEmpty) return 0;
     await requestPermission();
 
     final now = DateTime.now();
     var id = 1;
     var count = 0;
+    // تذكيرات المواعيد الشخصية والأهداف (معرّفات 5000–8999)
+    var xid = 5000;
+    for (final (when, title, body) in extras) {
+      if (xid >= liveId) break;
+      await _at(xid++, when, title, body);
+      count++;
+    }
     if (ready.notify) {
       for (var i = 0; i < 7; i++) {
         final s = instanceOn(pattern, dateOnly(now).add(Duration(days: i)));
@@ -161,9 +171,11 @@ final notificationSyncProvider = FutureProvider<int>((ref) async {
   final profile = await ref.watch(profileProvider.future);
   final prefs = await ref.watch(prefsProvider.future);
   final ready = await ref.watch(readyProvider.future);
+  final life = await ref.watch(lifeProvider.future);
+  final goals = await ref.watch(goalsProvider.future);
   final pattern = profile.pattern;
   if (pattern == null) return 0;
-  return NotificationService.instance.reschedule(pattern, prefs, ready);
+  return NotificationService.instance.reschedule(pattern, prefs, ready, extras: personalReminders(life, goals, DateTime.now()));
 });
 
 /// يُظهر الإشعار المستمر عند وجود حضور مفتوح ويُخفيه عند الانصراف (ويستعيده بعد إعادة فتح التطبيق).
@@ -187,3 +199,28 @@ final liveNotificationProvider = FutureProvider<void>((ref) async {
     body: s.shift == null ? 'دوام خارج الجدول' : 'مناوبة ${s.shift!.kind.label} · تنتهي ${timeLabel(s.expectedEnd.add(s.breaks))}',
   );
 });
+
+/// تذكيرات المواعيد الشخصية خلال 14 يومًا، وتذكير الأهداف قبل موعدها بأسبوع وفي يومها.
+List<(DateTime, String, String)> personalReminders(LifeState life, GoalsState goals, DateTime now) {
+  final out = <(DateTime, String, String)>[];
+  final limit = now.add(const Duration(days: 14));
+  for (final e in life.events) {
+    if (e.done || e.remindBefore <= 0) continue;
+    final at = e.allDay ? dateOnly(e.start).subtract(const Duration(hours: 3)) : e.start.subtract(Duration(minutes: e.remindBefore));
+    if (at.isAfter(now) && at.isBefore(limit)) {
+      out.add((at, e.title, e.allDay ? '${e.kind.label} غدًا · ${dayMonth(e.start)}' : '${e.kind.label} الساعة ${timeLabel(e.start)}'));
+    }
+  }
+  for (final g in goals.goals) {
+    if (g.achieved || !g.remind || g.target == null) continue;
+    final day = dateOnly(g.target!);
+    for (final (at, body) in [
+      (day.subtract(const Duration(days: 7)).add(const Duration(hours: 10)), 'باقي أسبوع على موعد هدفك'),
+      (day.add(const Duration(hours: 10)), 'اليوم موعد هدفك'),
+    ]) {
+      if (at.isAfter(now) && at.isBefore(now.add(const Duration(days: 60)))) out.add((at, g.title, body));
+    }
+  }
+  out.sort((a, b) => a.$1.compareTo(b.$1));
+  return out.take(60).toList();
+}

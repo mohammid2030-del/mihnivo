@@ -11,6 +11,7 @@ import '../../domain/payroll.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../assistant/assistant_screen.dart';
 import '../leaves/leaves_screen.dart';
 import '../live/live_screen.dart';
 
@@ -96,6 +97,7 @@ class HomeScreen extends ConsumerWidget {
     final todayIdx = daysBetween(ws, now);
 
     // اقتراح ذكي
+    final insights = ref.watch(insightsProvider);
     final ideas = _cachedIdeas(pattern, now, leaves);
     final String tip;
     if (weekTotal > const Duration(hours: 48)) {
@@ -233,11 +235,23 @@ class HomeScreen extends ConsumerWidget {
               color: AppColors.blue.withAlpha(26),
               borderColor: AppColors.blue.withAlpha(72),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeavesScreen())),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => insights.isEmpty ? const LeavesScreen() : const AssistantScreen())),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Icon(Icons.auto_awesome, size: 20, color: p.blueSoft),
                 const SizedBox(width: 10),
-                Expanded(child: Text(tip, style: TextStyle(fontSize: 13, height: 1.6, color: p.dark ? const Color(0xFFD6E4FF) : const Color(0xFF1E3A6E)))),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (insights.isNotEmpty)
+                      Text(insights.first.title,
+                          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.dark ? Colors.white : const Color(0xFF13284F))),
+                    Text(insights.isEmpty ? tip : insights.first.body,
+                        style: TextStyle(fontSize: 13, height: 1.6, color: p.dark ? const Color(0xFFD6E4FF) : const Color(0xFF1E3A6E))),
+                    if (insights.length > 1)
+                      Text('+${insights.length - 1} ${insights.length == 2 ? 'توصية أخرى' : 'توصيات أخرى'}',
+                          style: TextStyle(fontSize: 12, color: p.blueSoft, fontWeight: FontWeight.w600)),
+                  ]),
+                ),
               ]),
             ),
     };

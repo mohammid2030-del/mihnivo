@@ -12,11 +12,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mihnivo/core/theme.dart';
 import 'package:mihnivo/data/extra_models.dart';
 import 'package:mihnivo/data/models.dart';
+import 'package:mihnivo/domain/assistant.dart';
+import 'package:mihnivo/domain/goals.dart';
+import 'package:mihnivo/domain/journal.dart';
 import 'package:mihnivo/domain/lab.dart';
+import 'package:mihnivo/domain/life.dart';
 import 'package:mihnivo/domain/payroll.dart';
 import 'package:mihnivo/domain/ready.dart';
 import 'package:mihnivo/domain/work_cost.dart';
+import 'package:mihnivo/features/assistant/assistant_screen.dart';
+import 'package:mihnivo/features/assistant/balance_screen.dart';
 import 'package:mihnivo/features/attendance/attendance_log_screen.dart';
+import 'package:mihnivo/features/goals/goals_screen.dart';
+import 'package:mihnivo/features/journal/journal_screen.dart';
 import 'package:mihnivo/features/home/home_customize_screen.dart';
 import 'package:mihnivo/features/hubs/life_hub.dart';
 import 'package:mihnivo/features/lab/career_screen.dart';
@@ -28,6 +36,7 @@ import 'package:mihnivo/features/ready/ready_screen.dart';
 import 'package:mihnivo/features/sleep/sleep_screen.dart';
 import 'package:mihnivo/features/journey/journey_screen.dart';
 import 'package:mihnivo/features/leaves/leaves_screen.dart';
+import 'package:mihnivo/features/life/life_screen.dart';
 import 'package:mihnivo/features/markets/markets_screen.dart';
 import 'package:mihnivo/features/onboarding/setup_screen.dart';
 import 'package:mihnivo/features/onboarding/welcome_screen.dart';
@@ -199,6 +208,78 @@ class FakeLab extends LabNotifier {
   Future<void> save(LabState v) async => state = AsyncData(v);
 }
 
+class FakeLife extends LifeNotifier {
+  @override
+  Future<LifeState> build() async {
+    // غدًا مناوبة مسائية 3–11 → موعد الساعة 4:30 يتعارض
+    final t = today.add(const Duration(days: 1));
+    return LifeState(events: [
+      PersonalEvent(id: '1', title: 'موعد طبيب الأسنان', kind: EventKind.appointment, start: t.add(const Duration(hours: 16, minutes: 30)),
+          end: t.add(const Duration(hours: 17, minutes: 30))),
+      PersonalEvent(id: '2', title: 'زواج ابن العم', kind: EventKind.family, start: today.add(const Duration(days: 4, hours: 20)),
+          end: today.add(const Duration(days: 4, hours: 23))),
+      PersonalEvent(id: '3', title: 'تجديد رخصة القيادة', kind: EventKind.task, start: today.add(const Duration(days: 3)),
+          end: today.add(const Duration(days: 3)), allDay: true),
+      PersonalEvent(id: '4', title: 'رحلة العلا', kind: EventKind.vacation, start: today.add(const Duration(days: 9)),
+          end: today.add(const Duration(days: 11)), allDay: true),
+    ]);
+  }
+
+  @override
+  Future<void> save(LifeState v) async => state = AsyncData(v);
+}
+
+class FakeGoals extends GoalsNotifier {
+  @override
+  Future<GoalsState> build() async => GoalsState(goals: [
+        Goal(
+          id: 'g1',
+          title: 'شهادة PMP',
+          type: GoalType.certificate,
+          created: today.subtract(const Duration(days: 60)),
+          target: today.add(const Duration(days: 45)),
+          milestones: const [Milestone('التسجيل في الدورة', done: true), Milestone('إكمال 35 ساعة', done: true), Milestone('اجتياز الاختبار')],
+        ),
+        Goal(
+          id: 'g2',
+          title: 'صندوق الطوارئ',
+          type: GoalType.saving,
+          created: today.subtract(const Duration(days: 120)),
+          targetValue: 20000,
+          startValue: 5000,
+        ),
+        Goal(
+          id: 'g3',
+          title: 'الترقية لمشرف وردية',
+          type: GoalType.promotion,
+          created: today.subtract(const Duration(days: 400)),
+          achievedAt: today.subtract(const Duration(days: 30)),
+        ),
+      ]);
+  @override
+  Future<void> save(GoalsState v) async => state = AsyncData(v);
+}
+
+class FakeJournal extends JournalNotifier {
+  @override
+  Future<List<JournalEntry>> build() async => [
+        JournalEntry(id: 1, day: today, category: JournalCategory.achievement, title: 'إنهاء صيانة الضاغط قبل الموعد',
+            body: 'أنهينا الصيانة الوقائية للضاغط رقم 3 قبل الموعد بيومين بدون توقف للإنتاج.', mood: 5),
+        JournalEntry(id: 2, day: today.subtract(const Duration(days: 1)), category: JournalCategory.meeting, title: 'اجتماع السلامة الأسبوعي',
+            body: 'مراجعة حوادث الشهر وخطة التدريب على الإخلاء.', mood: 3,
+            attachments: const [JournalAttachment('a', 'محضر.pdf', 'pdf')]),
+        JournalEntry(id: 3, day: today.subtract(const Duration(days: 20)), category: JournalCategory.idea, title: 'مقترح جدولة الإجازات',
+            body: 'توزيع الإجازات على الفرق بحيث لا تقل أي وردية عن 80%.'),
+      ];
+}
+
+class FakeAssistant extends AssistantNotifier {
+  @override
+  Future<AssistantState> build() async => const AssistantState();
+  @override
+  Future<void> save(AssistantState v) async => state = AsyncData(v);
+}
+
 Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
       overrides: [
         profileProvider.overrideWith(FakeProfile.new),
@@ -218,6 +299,10 @@ Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
         uiProvider.overrideWith(FakeUi.new),
         workCostProvider.overrideWith(FakeWorkCost.new),
         labProvider.overrideWith(FakeLab.new),
+        lifeProvider.overrideWith(FakeLife.new),
+        goalsProvider.overrideWith(FakeGoals.new),
+        journalProvider.overrideWith(FakeJournal.new),
+        assistantStateProvider.overrideWith(FakeAssistant.new),
         marketDataProvider.overrideWith((ref) async => MarketData(GoldPrice(455.20, fixedNow.subtract(const Duration(minutes: 5))), fixedNow)),
       ],
       child: MaterialApp(
@@ -266,6 +351,12 @@ void main() {
     '26_savings': (const SavingsScreen(), 1400),
     '27_overtime': (const OvertimeScreen(), 1400),
     '28_retirement': (const RetirementScreen(), 1500),
+    '29_life': (const LifeScreen(), 2000),
+    '30_balance': (const BalanceScreen(), 1700),
+    '31_goals': (const GoalsScreen(), 1300),
+    '32_journal': (const JournalScreen(), 1100),
+    '33_assistant': (const AssistantScreen(), 1700),
+    '34_life_hub_v2': (const Scaffold(body: LifeHub()), 1300),
   };
 
   for (final dark in [true, false]) {

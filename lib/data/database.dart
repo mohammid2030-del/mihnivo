@@ -5,10 +5,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
+import '../domain/journal.dart';
 import 'models.dart';
 
 /// إصدار المخطط الحالي. كل إصدار جديد يضيف خطوات ترحيل فقط، ولا يحذف بيانات.
-const schemaVersion = 2;
+const schemaVersion = 3;
 
 /// خطوات الترحيل لكل إصدار.
 const migrations = <int, List<String>>{
@@ -22,6 +23,12 @@ const migrations = <int, List<String>>{
     'CREATE INDEX idx_brk_att ON breaks(attendance_id)',
     'CREATE TABLE sleep (id INTEGER PRIMARY KEY AUTOINCREMENT, start_at INTEGER NOT NULL, end_at INTEGER NOT NULL)',
     'CREATE INDEX idx_sleep_start ON sleep(start_at)',
+  ],
+  3: [
+    'CREATE TABLE journal (id INTEGER PRIMARY KEY AUTOINCREMENT, day INTEGER NOT NULL, category TEXT NOT NULL, '
+        "title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', mood INTEGER NOT NULL DEFAULT 0, "
+        "attachments TEXT NOT NULL DEFAULT '[]')",
+    'CREATE INDEX idx_journal_day ON journal(day)',
   ],
 };
 
@@ -166,12 +173,14 @@ class AppDatabase {
     final att = await db.query('attendance');
     final brk = await db.query('breaks');
     final slp = await db.query('sleep');
+    final jr = await db.query('journal');
     return jsonEncode({
-      'v': 2,
+      'v': 3,
       'settings': {for (final r in settings) r['key'] as String: r['value']},
       'attendance': att.map((r) => [r['id'], r['check_in'], r['check_out']]).toList(),
       'breaks': brk.map((r) => [r['attendance_id'], r['start_at'], r['end_at']]).toList(),
       'sleep': slp.map((r) => [r['start_at'], r['end_at']]).toList(),
+      'journal': jr,
     });
   }
 
@@ -179,7 +188,7 @@ class AppDatabase {
     final j = jsonDecode(json) as Map<String, dynamic>;
     final v = j['v'] as int? ?? 1;
     await db.transaction((txn) async {
-      for (final t in ['settings', 'attendance', 'breaks', 'sleep']) {
+      for (final t in ['settings', 'attendance', 'breaks', 'sleep', 'journal']) {
         await txn.delete(t);
       }
       for (final e in (j['settings'] as Map<String, dynamic>).entries) {
@@ -201,8 +210,24 @@ class AppDatabase {
         final row = s as List;
         await txn.insert('sleep', {'start_at': row[0] as int, 'end_at': row[1] as int});
       }
+      for (final r in (j['journal'] as List? ?? const [])) {
+        await txn.insert('journal', Map<String, Object?>.from(r as Map));
+      }
     });
   }
+
+  // ---------------- اليوميات ----------------
+
+  Future<List<JournalEntry>> journalAll() async =>
+      (await db.query('journal', orderBy: 'day DESC, id DESC')).map(JournalEntry.fromRow).toList();
+
+  Future<int> saveJournal(JournalEntry e) async {
+    if (e.id == null) return db.insert('journal', e.toRow());
+    await db.update('journal', e.toRow(), where: 'id = ?', whereArgs: [e.id]);
+    return e.id!;
+  }
+
+  Future<void> deleteJournal(int id) => db.delete('journal', where: 'id = ?', whereArgs: [id]);
 
   Future<List<AttendanceRecord>> allAttendance() async =>
       (await db.rawQuery('$_attSelect ORDER BY a.check_in ASC')).map(AttendanceRecord.fromRow).toList();
@@ -216,7 +241,7 @@ class AppDatabase {
   }
 
   Future<void> wipe() async {
-    for (final t in ['settings', 'attendance', 'breaks', 'sleep']) {
+    for (final t in ['settings', 'attendance', 'breaks', 'sleep', 'journal']) {
       await db.delete(t);
     }
     // VACUUM يعيد كتابة الملف فلا تبقى بقايا محذوفة داخله

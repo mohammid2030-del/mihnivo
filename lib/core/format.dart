@@ -55,3 +55,12 @@ int daysBetween(DateTime a, DateTime b) =>
     DateTime.utc(b.year, b.month, b.day)
         .difference(DateTime.utc(a.year, a.month, a.day))
         .inDays;
+
+/// مدة بالساعات والدقائق: «ساعة و10 د».
+String durationAr(int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  final hs = switch (h) { 0 => '', 1 => 'ساعة', 2 => 'ساعتان', _ => '$h ساعات' };
+  if (h == 0) return '$m د';
+  return m == 0 ? hs : '$hs و$m د';
+}
+

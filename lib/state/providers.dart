@@ -7,7 +7,12 @@ import '../data/cities.dart';
 import '../data/database.dart';
 import '../data/extra_models.dart';
 import '../data/models.dart';
+import '../domain/assistant.dart';
+import '../domain/balance.dart';
+import '../domain/goals.dart';
+import '../domain/journal.dart';
 import '../domain/lab.dart';
+import '../domain/life.dart';
 import '../domain/payroll.dart';
 import '../domain/ready.dart';
 import '../domain/work_cost.dart';
@@ -75,6 +80,10 @@ class ProfileNotifier extends AsyncNotifier<Profile> {
     ref.invalidate(uiProvider);
     ref.invalidate(workCostProvider);
     ref.invalidate(labProvider);
+    ref.invalidate(lifeProvider);
+    ref.invalidate(goalsProvider);
+    ref.invalidate(assistantStateProvider);
+    ref.invalidate(journalProvider);
     state = const AsyncData(Profile(name: ''));
   }
 }
@@ -236,6 +245,8 @@ class Prefs {
   final bool privacyPreview; // حماية المعاينة في التطبيقات الحديثة
   final List<String> homeOrder; // ترتيب بطاقات الرئيسية
   final List<String> homeHidden; // البطاقات المخفية
+  final bool journalLock; // قفل اليوميات بالبصمة
+  final int contractEndMs; // تاريخ انتهاء عقد العمل (0 = غير محدد)
   const Prefs({
     this.cityIndex = 0,
     this.notifyShift = true,
@@ -247,7 +258,11 @@ class Prefs {
     this.privacyPreview = true,
     this.homeOrder = const ['pay', 'next', 'week', 'tip'],
     this.homeHidden = const [],
+    this.journalLock = false,
+    this.contractEndMs = 0,
   });
+
+  DateTime? get contractEnd => contractEndMs == 0 ? null : DateTime.fromMillisecondsSinceEpoch(contractEndMs);
 
   City get city => cities[cityIndex.clamp(0, cities.length - 1)];
 
@@ -267,6 +282,8 @@ class Prefs {
     bool? privacyPreview,
     List<String>? homeOrder,
     List<String>? homeHidden,
+    bool? journalLock,
+    int? contractEndMs,
   }) =>
       Prefs(
         cityIndex: cityIndex ?? this.cityIndex,
@@ -279,6 +296,8 @@ class Prefs {
         privacyPreview: privacyPreview ?? this.privacyPreview,
         homeOrder: homeOrder ?? this.homeOrder,
         homeHidden: homeHidden ?? this.homeHidden,
+        journalLock: journalLock ?? this.journalLock,
+        contractEndMs: contractEndMs ?? this.contractEndMs,
       );
 
   Map<String, dynamic> toJson() => {
@@ -292,6 +311,8 @@ class Prefs {
         'pp': privacyPreview,
         'ho': homeOrder,
         'hh': homeHidden,
+        'jl': journalLock,
+        'ce': contractEndMs,
       };
 
   factory Prefs.fromJson(Map<String, dynamic> j) => Prefs(
@@ -305,6 +326,8 @@ class Prefs {
         privacyPreview: j['pp'] as bool? ?? true,
         homeOrder: _mergeOrder((j['ho'] as List?)?.cast<String>()),
         homeHidden: (j['hh'] as List?)?.cast<String>() ?? const [],
+        journalLock: j['jl'] as bool? ?? false,
+        contractEndMs: (j['ce'] as num? ?? 0).toInt(),
       );
 
   /// يضمن ظهور أي بطاقة جديدة تُضاف في إصدارات لاحقة.
@@ -462,3 +485,155 @@ class LabNotifier extends JsonNotifier<LabState> {
 }
 
 final labProvider = AsyncNotifierProvider<LabNotifier, LabState>(LabNotifier.new);
+
+// ---------------- حياتك خارج الدوام ----------------
+
+class LifeNotifier extends JsonNotifier<LifeState> {
+  @override
+  String get key => 'life';
+  @override
+  LifeState get empty => const LifeState();
+  @override
+  LifeState fromJson(Map<String, dynamic> j) => LifeState.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(LifeState v) => v.toJson();
+
+  Future<void> upsert(PersonalEvent e) {
+    final list = [...current.events];
+    final i = list.indexWhere((x) => x.id == e.id);
+    if (i >= 0) {
+      list[i] = e;
+    } else {
+      list.add(e);
+    }
+    list.sort((a, b) => a.start.compareTo(b.start));
+    return save(LifeState(events: list));
+  }
+
+  Future<void> remove(String id) => save(LifeState(events: current.events.where((e) => e.id != id).toList()));
+}
+
+final lifeProvider = AsyncNotifierProvider<LifeNotifier, LifeState>(LifeNotifier.new);
+
+// ---------------- الأهداف ----------------
+
+class GoalsNotifier extends JsonNotifier<GoalsState> {
+  @override
+  String get key => 'goals';
+  @override
+  GoalsState get empty => const GoalsState();
+  @override
+  GoalsState fromJson(Map<String, dynamic> j) => GoalsState.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(GoalsState v) => v.toJson();
+
+  Future<void> upsert(Goal g) {
+    final list = [...current.goals];
+    final i = list.indexWhere((x) => x.id == g.id);
+    if (i >= 0) {
+      list[i] = g;
+    } else {
+      list.add(g);
+    }
+    return save(GoalsState(goals: list));
+  }
+
+  Future<void> remove(String id) => save(GoalsState(goals: current.goals.where((e) => e.id != id).toList()));
+}
+
+final goalsProvider = AsyncNotifierProvider<GoalsNotifier, GoalsState>(GoalsNotifier.new);
+
+// ---------------- اليوميات ----------------
+
+class JournalNotifier extends AsyncNotifier<List<JournalEntry>> {
+  @override
+  Future<List<JournalEntry>> build() async {
+    final db = await ref.watch(databaseProvider.future);
+    return db.journalAll();
+  }
+
+  Future<void> put(JournalEntry e) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.saveJournal(e);
+    ref.invalidateSelf();
+  }
+
+  Future<void> remove(int id) async {
+    final db = await ref.read(databaseProvider.future);
+    await db.deleteJournal(id);
+    ref.invalidateSelf();
+  }
+}
+
+final journalProvider = AsyncNotifierProvider<JournalNotifier, List<JournalEntry>>(JournalNotifier.new);
+
+// ---------------- التوازن والمساعد ----------------
+
+/// يُحسب مرة كل ساعة تقريبًا (يتغير مع البيانات لا مع كل ثانية).
+final _hourProvider = Provider<DateTime>((ref) {
+  final n = ref.watch(clockProvider.select((v) {
+    final t = v.valueOrNull ?? DateTime.now();
+    return DateTime(t.year, t.month, t.day, t.hour);
+  }));
+  return n;
+});
+
+final balanceProvider = Provider<BalanceReport?>((ref) {
+  final pattern = ref.watch(profileProvider).valueOrNull?.pattern;
+  if (pattern == null) return null;
+  final now = ref.watch(_hourProvider);
+  final ready = ref.watch(readyProvider).valueOrNull ?? const ReadyConfig();
+  return balanceReport(
+    pattern: pattern,
+    records: ref.watch(attendanceProvider).valueOrNull ?? const [],
+    sleep: ref.watch(sleepProvider).valueOrNull ?? const [],
+    now: now,
+    sleepTarget: Duration(minutes: ready.sleep),
+    minGapHours: ready.minGapHours,
+    isOff: leaveDayChecker(ref.watch(leavesProvider).valueOrNull ?? const LeavesState()),
+  );
+});
+
+final goalMetricsProvider = Provider<GoalMetrics>((ref) => GoalMetrics(
+      gross: ref.watch(salaryProvider).valueOrNull?.config?.gross,
+      saved: ref.watch(plannerProvider).valueOrNull?.emergencySaved,
+      balance: ref.watch(balanceProvider)?.score,
+    ));
+
+final allInsightsProvider = Provider<List<Insight>>((ref) {
+  final now = ref.watch(_hourProvider);
+  final salary = ref.watch(salaryProvider).valueOrNull;
+  return buildInsights(AssistantInput(
+    now: now,
+    pattern: ref.watch(profileProvider).valueOrNull?.pattern,
+    records: ref.watch(attendanceProvider).valueOrNull ?? const [],
+    sleep: ref.watch(sleepProvider).valueOrNull ?? const [],
+    salary: salary?.config,
+    received: salary?.received ?? const {},
+    leaves: ref.watch(leavesProvider).valueOrNull ?? const LeavesState(),
+    workCost: ref.watch(workCostProvider).valueOrNull ?? const WorkCostState(),
+    events: ref.watch(lifeProvider).valueOrNull?.events ?? const [],
+    goals: ref.watch(goalsProvider).valueOrNull?.goals ?? const [],
+    metrics: ref.watch(goalMetricsProvider),
+    ready: ref.watch(readyProvider).valueOrNull ?? const ReadyConfig(),
+    contractEnd: ref.watch(prefsProvider).valueOrNull?.contractEnd,
+  ));
+});
+
+class AssistantNotifier extends JsonNotifier<AssistantState> {
+  @override
+  String get key => 'assistant';
+  @override
+  AssistantState get empty => const AssistantState();
+  @override
+  AssistantState fromJson(Map<String, dynamic> j) => AssistantState.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(AssistantState v) => v.toJson();
+}
+
+final assistantStateProvider = AsyncNotifierProvider<AssistantNotifier, AssistantState>(AssistantNotifier.new);
+
+final insightsProvider = Provider<List<Insight>>((ref) {
+  final st = ref.watch(assistantStateProvider).valueOrNull ?? const AssistantState();
+  return visibleInsights(ref.watch(allInsightsProvider), st, ref.watch(_hourProvider));
+});

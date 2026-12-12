@@ -114,6 +114,15 @@ class SettingsScreen extends ConsumerWidget {
     await ref.read(prefsProvider.notifier).save(prefs.copyWith(bioLock: v));
   }
 
+  Future<void> _toggleJournal(BuildContext context, WidgetRef ref, Prefs prefs, bool v) async {
+    if (v && !await BioAuth.available()) {
+      if (context.mounted) toast(context, 'جهازك لا يدعم القفل بالبصمة أو الرمز');
+      return;
+    }
+    if (!await BioAuth.authenticate(v ? 'فعّل قفل اليوميات' : 'أوقف قفل اليوميات')) return;
+    await ref.read(prefsProvider.notifier).save(prefs.copyWith(journalLock: v));
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
@@ -197,6 +206,10 @@ class SettingsScreen extends ConsumerWidget {
                 trailing: AppSwitch(label: 'القفل بالبصمة', value: prefs.bioLock, onChanged: (v) => _toggleBio(context, ref, prefs, v)),
               ),
               ListRow(
+                label: 'قفل اليوميات بالبصمة',
+                trailing: AppSwitch(label: 'قفل اليوميات', value: prefs.journalLock, onChanged: (v) => _toggleJournal(context, ref, prefs, v)),
+              ),
+              ListRow(
                 label: 'وضع الخصوصية (إخفاء المبالغ)',
                 trailing: AppSwitch(label: 'إخفاء المبالغ', value: prefs.hideHome, onChanged: (v) => pn.save(prefs.copyWith(hideHome: v))),
               ),
@@ -222,7 +235,7 @@ class SettingsScreen extends ConsumerWidget {
               ListRow(label: 'حذف جميع البيانات', color: p.red, last: true, onTap: () => _confirmWipe(context, ref)),
             ]),
             const SizedBox(height: 16),
-            Center(child: Text('Mihnivo 1.4.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
+            Center(child: Text('Mihnivo 1.5.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
           ],
         ),
       ),

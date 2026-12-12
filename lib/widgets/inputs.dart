@@ -3,15 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../core/theme.dart';
 
-double parseNum(String s) => double.tryParse(s.replaceAll(',', '').replaceAll('٫', '.').trim()) ?? 0;
+export '../core/format.dart' show durationAr;
 
-/// مدة بالساعات والدقائق: «ساعة و10 د».
-String durationAr(int minutes) {
-  final h = minutes ~/ 60, m = minutes % 60;
-  final hs = switch (h) { 0 => '', 1 => 'ساعة', 2 => 'ساعتان', _ => '$h ساعات' };
-  if (h == 0) return '$m د';
-  return m == 0 ? hs : '$hs و$m د';
-}
+double parseNum(String s) => double.tryParse(s.replaceAll(',', '').replaceAll('٫', '.').trim()) ?? 0;
 
 String trimNum(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 

@@ -4,10 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../state/providers.dart';
 import '../widgets/common.dart';
+import 'assistant/assistant_screen.dart';
+import 'assistant/balance_screen.dart';
 import 'attendance/attendance_log_screen.dart';
+import 'goals/goals_screen.dart';
+import 'journal/journal_screen.dart';
 import 'journey/journey_screen.dart';
 import 'lab/lab_screen.dart';
 import 'leaves/leaves_screen.dart';
+import 'life/life_screen.dart';
 import 'live/live_screen.dart';
 import 'markets/markets_screen.dart';
 import 'paywall/paywall_screen.dart';
@@ -57,6 +62,16 @@ final features = <Feature>[
       Hub.money, ['وقود', 'مواصلات', 'مصاريف', 'قهوة', 'وجبات', 'مواقف', 'تكلفة', 'ساعة'], () => const WorkCostScreen()),
   Feature('lab', 'مختبر مهنيفو', 'المستقبل الوظيفي، العروض، الادخار، الإضافي، التقاعد', Icons.science_outlined, AppColors.violet, Hub.money,
       ['محاكاة', 'محاكي', 'ترقية', 'عرض وظيفي', 'ادخار', 'تقاعد', 'إضافي', 'lab'], () => const LabScreen()),
+  Feature('assistant', 'المساعد الذكي', 'توصيات من بياناتك بدون إزعاج', Icons.auto_awesome, AppColors.blue, Hub.life,
+      ['مساعد', 'توصيات', 'تنبيهات', 'نصائح', 'عقد'], () => const AssistantScreen()),
+  Feature('life', 'حياتك خارج الدوام', 'مواعيدك ومناسباتك ومهامك مع جدولك', Icons.event_note_outlined, Color(0xFFEC6A9C), Hub.life,
+      ['موعد', 'مواعيد', 'مناسبة', 'عائلة', 'مهام', 'عطلة', 'تقويم', 'تعارض'], () => const LifeScreen()),
+  Feature('balance', 'التوازن', 'مؤشر من 100 مع طريقة الاحتساب', Icons.balance_outlined, AppColors.green, Hub.life,
+      ['توازن', 'راحة', 'إرهاق', 'مؤشر', 'ليلية'], () => const BalanceScreen()),
+  Feature('goals', 'أهدافي', 'ترقية، راتب، شهادة، مهارة، ادخار', Icons.flag_outlined, AppColors.amber, Hub.life,
+      ['هدف', 'أهداف', 'ترقية', 'شهادة', 'دورة', 'مهارة'], () => const GoalsScreen()),
+  Feature('journal', 'يومياتي الوظيفية', 'سجل خاص مشفّر للإنجازات والاجتماعات', Icons.menu_book_outlined, AppColors.violet, Hub.life,
+      ['يوميات', 'ملاحظات', 'اجتماع', 'إنجاز', 'سجل', 'مذكرات'], () => const JournalScreen()),
   Feature('ready', 'استعد لدوامك', 'متى تنام وتصحى وتطلع', Icons.alarm_outlined, AppColors.amber, Hub.life,
       ['استعداد', 'منبه', 'طريق', 'خروج'], () => const ReadyScreen()),
   Feature('sleep', 'النوم والمناوبات', 'مواعيد نوم تناسب جدولك وسجل نومك', Icons.bedtime_outlined, AppColors.violet, Hub.life,
