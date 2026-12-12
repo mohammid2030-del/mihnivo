@@ -24,24 +24,22 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android platform files
+      - name: Generate & patch Android platform files
         run: |
           flutter create --org com.mihnivo --project-name mihnivo --platforms=android .
           rm -f test/widget_test.dart
-          # منع استعادة قاعدة البيانات بدون مفتاحها
-          sed -i 's/<application/<application android:allowBackup="false" android:fullBackupContent="false"/' android/app/src/main/AndroidManifest.xml
-          # minSdk 23
-          if [ -f android/app/build.gradle.kts ]; then
-            sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/' android/app/build.gradle.kts
-          else
-            sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle
-          fi
-          # اسم التطبيق بالعربي
-          sed -i 's/android:label="mihnivo"/android:label="مهنيفو"/' android/app/src/main/AndroidManifest.xml
+          python3 ci/patch_android.py
 
-      - run: flutter pub get
-      - run: flutter test
-      - run: flutter build apk --release
+      - name: Build (errors are reported as annotations)
+        run: |
+          set -o pipefail
+          report() {
+            grep -E "error|Error|ERROR|FAILURE|What went wrong|Expected|isn't|undefined|Undefined" "$1" | grep -v "^\s*$" | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+          }
+          flutter pub get 2>&1 | tee pub.log || { report pub.log; exit 1; }
+          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log || { report analyze.log; exit 1; }
+          flutter test 2>&1 | tee test.log || { report test.log; exit 1; }
+          flutter build apk --release 2>&1 | tee build.log || { report build.log; exit 1; }
 
       - name: Publish APK as a release
         uses: softprops/action-gh-release@v2

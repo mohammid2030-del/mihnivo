@@ -5,9 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../domain/payroll.dart';
+import '../../domain/prayer.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../prayer/prayer_screen.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -63,6 +66,14 @@ class HomeScreen extends ConsumerWidget {
     final weekScheduled = scheduledBetween(pattern, ws, ws.add(const Duration(days: 7)));
     final todayIdx = daysBetween(ws, now);
     final offDay = nextOffDay(pattern, now);
+
+    // ---- الصلاة والراتب ----
+    final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
+    final np = nextPrayer(now, prefs.city);
+    final prayerShift = cur ?? next;
+    final prayerInShift = prayerShift != null && !np.time.isBefore(prayerShift.start) && !np.time.isAfter(prayerShift.end);
+    final salaryCfg = ref.watch(salaryProvider).valueOrNull?.config;
+    final payday = salaryCfg == null ? null : nextPayday(now, salaryCfg.payday);
 
     return Stack(children: [
       const Positioned(top: -140, left: -90, child: Glow(color: Color(0x4D3D8BFF))),
@@ -172,6 +183,51 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ]),
               ),
+            const SizedBox(height: 12),
+
+            // ---- الصلاة القادمة + الراتب ----
+            Row(children: [
+              Expanded(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrayerScreen())),
+                  child: GlassCard(
+                    radius: 20,
+                    padding: const EdgeInsets.all(14),
+                    color: const Color(0x1434D399),
+                    borderColor: const Color(0x3D34D399),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('صلاة ${np.prayer.label}', style: const TextStyle(fontSize: 12, color: Color(0xFFA7F3D0))),
+                      const SizedBox(height: 4),
+                      Text(timeLabel(np.time), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                      Text(
+                        prayerInShift ? 'أثناء دوامك' : 'بعد ${countdown(np.time.difference(now))}',
+                        style: const TextStyle(fontSize: 11, color: AppColors.greenSoft),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: GlassCard(
+                  radius: 20,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('نزول الراتب', style: TextStyle(fontSize: 12, color: AppColors.muted)),
+                    const SizedBox(height: 4),
+                    Text(
+                      payday == null ? '—' : '${daysBetween(now, payday)} يوم',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      payday == null ? 'أضف راتبك من تبويب الراتب' : dayMonth(payday),
+                      style: const TextStyle(fontSize: 11, color: AppColors.titanium),
+                    ),
+                  ]),
+                ),
+              ),
+            ]),
             const SizedBox(height: 12),
 
             // ---- ساعات الأسبوع ----
