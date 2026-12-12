@@ -296,8 +296,9 @@ class _CardBackground extends CustomPainter {
         // أشكال ثلاثية الأبعاد خفيفة: مكعبات معزولة بظل وإضاءة
         final rnd = math.Random(3);
         for (var i = 0; i < 6; i++) {
-          final cx = s.width * (0.15 + rnd.nextDouble() * 0.8), cy = s.height * (0.08 + rnd.nextDouble() * 0.5);
-          final a = s.width * (0.06 + rnd.nextDouble() * 0.08);
+          // في الثلث العلوي فقط وبعيدًا عن الشعار، حتى لا تغطي النص
+          final cx = s.width * (0.08 + rnd.nextDouble() * 0.55), cy = s.height * 0.12 + math.min(s.height * 0.22, s.width * 0.3) * rnd.nextDouble();
+          final a = s.width * (0.04 + rnd.nextDouble() * 0.05);
           _cube(canvas, Offset(cx, cy), a, p, 0.25 + rnd.nextDouble() * 0.5);
         }
         canvas.drawRect(
