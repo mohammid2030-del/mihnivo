@@ -9,6 +9,7 @@ import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../onboarding/setup_screen.dart';
+import '../geo/geo_banner.dart';
 import '../live/live_mini_card.dart';
 import '../paywall/paywall_screen.dart';
 import '../registry.dart';
@@ -257,9 +258,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             ),
             const SizedBox(height: 12),
             if (!widget.standalone) ...[
+              const GeoBanner(),
               const LiveMiniCard(),
               const SizedBox(height: 10),
-              FeatureGrid(items: [for (final id in const ['attendance', 'leaves', 'rights', 'prayer', 'ready']) featureById(id)]),
+              FeatureGrid(items: [for (final id in const ['attendance', 'geo', 'leaves', 'rights', 'prayer', 'ready']) featureById(id)]),
               const SizedBox(height: 14),
             ],
             Segmented(labels: const ['أسبوع', 'شهر', 'سنة'], index: _view, onChanged: _setView),

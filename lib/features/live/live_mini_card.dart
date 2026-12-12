@@ -17,11 +17,11 @@ class LiveMiniCard extends ConsumerWidget {
     final p = context.pal;
     final now = watchNow(ref);
     final pattern = ref.watch(profileProvider).valueOrNull?.pattern;
-    ref.watch(attendanceProvider);
+    final records = ref.watch(attendanceProvider).valueOrNull ?? const [];
     final open = ref.read(attendanceProvider.notifier).openRecord;
     final salary = ref.watch(salaryProvider).valueOrNull?.config;
     if (pattern == null) return const SizedBox.shrink();
-    final s = open == null ? null : liveState(open, pattern, salary, now);
+    final s = open == null ? null : liveState(open, pattern, salary, now, records: records);
 
     return GlassCard(
       radius: 22,

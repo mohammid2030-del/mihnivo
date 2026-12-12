@@ -1,5 +1,7 @@
 package __PKG__
 
+import android.Manifest
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
@@ -28,6 +30,31 @@ class MainActivity : FlutterFragmentActivity() {
                 result.success(null)
             } else {
                 result.notImplemented()
+            }
+        }
+
+        // الحضور الذكي بالموقع
+        MethodChannel(messenger, "mihnivo/geo").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "configure" -> {
+                        GeoStore.saveConfig(this, call.arguments as String)
+                        result.success(GeoFence.apply(this))
+                    }
+                    "drain" -> result.success(GeoStore.drain(this))
+                    "permissions" -> result.success(mapOf(
+                        "fine" to (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED),
+                        "background" to (Build.VERSION.SDK_INT < 29 ||
+                            checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED),
+                    ))
+                    "requestBackground" -> {
+                        if (Build.VERSION.SDK_INT >= 29) requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 7300)
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Throwable) {
+                result.error("geo", e.javaClass.simpleName, null)
             }
         }
 

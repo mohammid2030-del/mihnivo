@@ -9,7 +9,7 @@ import '../domain/journal.dart';
 import 'models.dart';
 
 /// إصدار المخطط الحالي. كل إصدار جديد يضيف خطوات ترحيل فقط، ولا يحذف بيانات.
-const schemaVersion = 3;
+const schemaVersion = 4;
 
 /// خطوات الترحيل لكل إصدار.
 const migrations = <int, List<String>>{
@@ -29,6 +29,11 @@ const migrations = <int, List<String>>{
         "title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', mood INTEGER NOT NULL DEFAULT 0, "
         "attachments TEXT NOT NULL DEFAULT '[]')",
     'CREATE INDEX idx_journal_day ON journal(day)',
+  ],
+  4: [
+    // extra: عمل إضافي مكلّف به خارج وقت الدوام (كل وقته إضافي). source: manual | geo
+    'ALTER TABLE attendance ADD COLUMN extra INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE attendance ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'",
   ],
 };
 
@@ -100,7 +105,7 @@ class AppDatabase {
 
   // ---------- الحضور ----------
 
-  static const _attSelect = 'SELECT a.id, a.check_in, a.check_out, '
+  static const _attSelect = 'SELECT a.id, a.check_in, a.check_out, a.extra, a.source, '
       'COALESCE((SELECT SUM(b.end_at - b.start_at) FROM breaks b WHERE b.attendance_id = a.id AND b.end_at IS NOT NULL), 0) AS brk, '
       '(SELECT b.start_at FROM breaks b WHERE b.attendance_id = a.id AND b.end_at IS NULL LIMIT 1) AS open_brk '
       'FROM attendance a';
@@ -111,14 +116,35 @@ class AppDatabase {
   }
 
   /// يسجل الحضور فقط إذا لم يكن هناك حضور مفتوح (يمنع التكرار).
-  Future<bool> checkIn(DateTime at) async {
+  Future<bool> checkIn(DateTime at, {bool extra = false, String source = 'manual'}) async {
     return db.transaction((txn) async {
       final open = await txn.query('attendance', where: 'check_out IS NULL', limit: 1);
       if (open.isNotEmpty) return false;
-      await txn.insert('attendance', {'check_in': at.millisecondsSinceEpoch});
+      await txn.insert('attendance', {'check_in': at.millisecondsSinceEpoch, 'extra': extra ? 1 : 0, 'source': source});
       return true;
     });
   }
+
+  /// استراحة منتهية بفترة محددة (مثل الخروج المؤقت من موقع العمل).
+  Future<void> addBreak(int attendanceId, DateTime from, DateTime to) async {
+    if (!to.isAfter(from)) return;
+    await db.insert('breaks', {'attendance_id': attendanceId, 'start_at': from.millisecondsSinceEpoch, 'end_at': to.millisecondsSinceEpoch});
+  }
+
+  /// إلغاء الانصراف وإعادة فتح السجل (يرفض إن كان هناك سجل مفتوح آخر).
+  Future<bool> reopen(int id, {DateTime? breakFrom, DateTime? breakTo}) async {
+    return db.transaction((txn) async {
+      final open = await txn.query('attendance', where: 'check_out IS NULL AND id != ?', whereArgs: [id], limit: 1);
+      if (open.isNotEmpty) return false;
+      await txn.update('attendance', {'check_out': null}, where: 'id = ?', whereArgs: [id]);
+      if (breakFrom != null && breakTo != null && breakTo.isAfter(breakFrom)) {
+        await txn.insert('breaks', {'attendance_id': id, 'start_at': breakFrom.millisecondsSinceEpoch, 'end_at': breakTo.millisecondsSinceEpoch});
+      }
+      return true;
+    });
+  }
+
+  Future<void> setExtra(int id, bool extra) => db.update('attendance', {'extra': extra ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
 
   Future<void> addManual(DateTime checkIn, DateTime checkOut) => db.insert(
         'attendance',
@@ -175,9 +201,9 @@ class AppDatabase {
     final slp = await db.query('sleep');
     final jr = await db.query('journal');
     return jsonEncode({
-      'v': 3,
+      'v': 4,
       'settings': {for (final r in settings) r['key'] as String: r['value']},
-      'attendance': att.map((r) => [r['id'], r['check_in'], r['check_out']]).toList(),
+      'attendance': att.map((r) => [r['id'], r['check_in'], r['check_out'], r['extra'] ?? 0, r['source'] ?? 'manual']).toList(),
       'breaks': brk.map((r) => [r['attendance_id'], r['start_at'], r['end_at']]).toList(),
       'sleep': slp.map((r) => [r['start_at'], r['end_at']]).toList(),
       'journal': jr,
@@ -197,7 +223,13 @@ class AppDatabase {
       for (final a in j['attendance'] as List) {
         final row = a as List;
         if (v >= 2) {
-          await txn.insert('attendance', {'id': row[0] as int, 'check_in': row[1] as int, 'check_out': row[2] as int?});
+          await txn.insert('attendance', {
+            'id': row[0] as int,
+            'check_in': row[1] as int,
+            'check_out': row[2] as int?,
+            if (row.length > 3) 'extra': row[3] as int,
+            if (row.length > 4) 'source': row[4] as String,
+          });
         } else {
           await txn.insert('attendance', {'check_in': row[0] as int, 'check_out': row[1] as int?});
         }

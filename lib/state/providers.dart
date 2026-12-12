@@ -9,6 +9,7 @@ import '../data/extra_models.dart';
 import '../data/models.dart';
 import '../domain/assistant.dart';
 import '../domain/balance.dart';
+import '../domain/geo.dart';
 import '../domain/goals.dart';
 import '../domain/journal.dart';
 import '../domain/lab.dart';
@@ -84,6 +85,9 @@ class ProfileNotifier extends AsyncNotifier<Profile> {
     ref.invalidate(goalsProvider);
     ref.invalidate(assistantStateProvider);
     ref.invalidate(journalProvider);
+    ref.invalidate(geoSettingsProvider);
+    ref.invalidate(geoStateProvider);
+    ref.invalidate(geoLogProvider);
     state = const AsyncData(Profile(name: ''));
   }
 }
@@ -139,6 +143,11 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
   }
 
   Future<void> checkOutAt(int id, DateTime at) => _run((db) => db.checkOut(id, at));
+  Future<void> checkInAt(DateTime at, {bool extra = false, String source = 'manual'}) =>
+      _run((db) => db.checkIn(at, extra: extra, source: source));
+  Future<void> addBreakRange(int id, DateTime from, DateTime to) => _run((db) => db.addBreak(id, from, to));
+  Future<void> reopen(int id, {DateTime? breakFrom, DateTime? breakTo}) => _run((db) => db.reopen(id, breakFrom: breakFrom, breakTo: breakTo));
+  Future<void> setExtra(int id, bool v) => _run((db) => db.setExtra(id, v));
   Future<void> startBreak() async {
     final open = openRecord;
     if (open != null) await _run((db) => db.startBreak(open.id, DateTime.now()));
@@ -643,3 +652,53 @@ final insightsProvider = Provider<List<Insight>>((ref) {
   final st = ref.watch(assistantStateProvider).valueOrNull ?? const AssistantState();
   return visibleInsights(ref.watch(allInsightsProvider), st, ref.watch(_hourProvider));
 });
+
+// ---------------- الحضور الذكي بالموقع ----------------
+
+class GeoSettingsNotifier extends JsonNotifier<GeoSettings> {
+  @override
+  String get key => 'geo';
+  @override
+  GeoSettings get empty => const GeoSettings();
+  @override
+  GeoSettings fromJson(Map<String, dynamic> j) => GeoSettings.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(GeoSettings v) => v.toJson();
+}
+
+final geoSettingsProvider = AsyncNotifierProvider<GeoSettingsNotifier, GeoSettings>(GeoSettingsNotifier.new);
+
+class GeoStateNotifier extends JsonNotifier<GeoState> {
+  @override
+  String get key => 'geo_state';
+  @override
+  GeoState get empty => const GeoState();
+  @override
+  GeoState fromJson(Map<String, dynamic> j) => GeoState.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(GeoState v) => v.toJson();
+}
+
+final geoStateProvider = AsyncNotifierProvider<GeoStateNotifier, GeoState>(GeoStateNotifier.new);
+
+class GeoLog {
+  final List<(DateTime, String)> items;
+  const GeoLog([this.items = const []]);
+  GeoLog add(DateTime at, String msg) => GeoLog([(at, msg), ...items].take(40).toList());
+  Map<String, dynamic> toJson() => {'i': [for (final (t, m) in items) [t.millisecondsSinceEpoch, m]]};
+  factory GeoLog.fromJson(Map<String, dynamic> j) =>
+      GeoLog([for (final e in (j['i'] as List? ?? [])) (DateTime.fromMillisecondsSinceEpoch((e[0] as num).toInt()), e[1] as String)]);
+}
+
+class GeoLogNotifier extends JsonNotifier<GeoLog> {
+  @override
+  String get key => 'geo_log';
+  @override
+  GeoLog get empty => const GeoLog();
+  @override
+  GeoLog fromJson(Map<String, dynamic> j) => GeoLog.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(GeoLog v) => v.toJson();
+}
+
+final geoLogProvider = AsyncNotifierProvider<GeoLogNotifier, GeoLog>(GeoLogNotifier.new);

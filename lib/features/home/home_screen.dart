@@ -12,6 +12,7 @@ import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../assistant/assistant_screen.dart';
+import '../geo/geo_banner.dart';
 import '../leaves/leaves_screen.dart';
 import '../live/live_screen.dart';
 
@@ -57,7 +58,7 @@ class HomeScreen extends ConsumerWidget {
             : ('خارج الدوام', p.sub);
 
     // الحلقة
-    final live = open == null ? null : liveState(open, pattern, salary, now);
+    final live = open == null ? null : liveState(open, pattern, salary, now, records: records);
     String ringLabel = 'لا يوجد دوام', ringValue = '—';
     double progress = 0;
     if (live != null) {
@@ -276,6 +277,7 @@ class HomeScreen extends ConsumerWidget {
               ),
               Pill(statusText, color: statusColor, dot: true),
             ]),
+            const GeoBanner(),
             if (live != null && live.forgotCheckout(now)) ...[
               const SizedBox(height: 12),
               GlassCard(

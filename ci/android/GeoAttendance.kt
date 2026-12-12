@@ -1,0 +1,254 @@
+package __PKG__
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.Geofence
+import com.google.android.gms.location.GeofencingEvent
+import com.google.android.gms.location.GeofencingRequest
+import com.google.android.gms.location.LocationServices
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * الحضور الذكي بالموقع (بدون خدمات مدفوعة): نظام الجهاز يراقب دائرة حول موقع العمل،
+ * ونتحقق من المضلع المرسوم، ونحفظ الأحداث بوقتها الفعلي في طابور يعالجه التطبيق.
+ * القرار النهائي (حضور/انصراف/استراحة/إضافي) يتخذه محرك التطبيق؛ هنا نعرض إشعارًا فوريًا بأزرار تراجع.
+ */
+object GeoStore {
+    private const val PREFS = "mihnivo_geo"
+    fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun config(c: Context): JSONObject? = prefs(c).getString("config", null)?.let { JSONObject(it) }
+    fun saveConfig(c: Context, json: String) = prefs(c).edit().putString("config", json).apply()
+
+    @Synchronized
+    fun push(c: Context, type: String, at: Long, ref: Long? = null) {
+        val q = JSONArray(prefs(c).getString("events", "[]"))
+        val e = JSONObject().put("t", type).put("at", at)
+        if (ref != null) e.put("ref", ref)
+        q.put(e)
+        prefs(c).edit().putString("events", q.toString()).apply()
+    }
+
+    @Synchronized
+    fun drain(c: Context): String {
+        val s = prefs(c).getString("events", "[]") ?: "[]"
+        prefs(c).edit().putString("events", "[]").apply()
+        return s
+    }
+
+    /** نقطة داخل المضلع أو قريبة من حدوده بقدر السماحية. */
+    fun inside(cfg: JSONObject, lat: Double, lng: Double, tolM: Double): Boolean {
+        val poly = cfg.optJSONArray("poly") ?: return true
+        val n = poly.length()
+        if (n < 3) return true
+        var inside = false
+        var j = n - 1
+        for (i in 0 until n) {
+            val a = poly.getJSONArray(i); val b = poly.getJSONArray(j)
+            val alat = a.getDouble(0); val alng = a.getDouble(1); val blat = b.getDouble(0); val blng = b.getDouble(1)
+            if ((alat > lat) != (blat > lat) && lng < (blng - alng) * (lat - alat) / (blat - alat) + alng) inside = !inside
+            j = i
+        }
+        if (inside) return true
+        // المسافة لأقرب ضلع
+        val kx = 111320 * Math.cos(Math.toRadians(lat)); val ky = 110540.0
+        var best = Double.MAX_VALUE
+        j = n - 1
+        for (i in 0 until n) {
+            val a = poly.getJSONArray(j); val b = poly.getJSONArray(i)
+            val ax = (a.getDouble(1) - lng) * kx; val ay = (a.getDouble(0) - lat) * ky
+            val bx = (b.getDouble(1) - lng) * kx; val by = (b.getDouble(0) - lat) * ky
+            val dx = bx - ax; val dy = by - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, 1.0)
+            val cx = ax + t * dx; val cy = ay + t * dy
+            best = Math.min(best, Math.sqrt(cx * cx + cy * cy))
+            j = i
+        }
+        return best <= tolM
+    }
+
+    /** هل الوقت ضمن نافذة دوام؟ يعيد نهاية النافذة أو -1. */
+    fun windowEnd(cfg: JSONObject, t: Long): Long {
+        val ws = cfg.optJSONArray("windows") ?: return -1
+        for (i in 0 until ws.length()) {
+            val w = ws.getJSONArray(i)
+            if (t >= w.getLong(0) && t < w.getLong(2)) return w.getLong(2)
+        }
+        return -1
+    }
+}
+
+object GeoFence {
+    private const val ID = "mihnivo_work"
+
+    fun hasPermission(c: Context): Boolean {
+        val fine = ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val bg = Build.VERSION.SDK_INT < 29 ||
+            ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return fine && bg
+    }
+
+    private fun intent(c: Context): PendingIntent {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+        return PendingIntent.getBroadcast(c, 7001, Intent(c, GeofenceReceiver::class.java), flags)
+    }
+
+    /** يسجّل أو يلغي المراقبة حسب الإعدادات المحفوظة. يعيد الحالة. */
+    fun apply(c: Context): String {
+        val client = LocationServices.getGeofencingClient(c)
+        client.removeGeofences(intent(c))
+        val cfg = GeoStore.config(c) ?: return "off"
+        if (!cfg.optBoolean("enabled")) return "off"
+        if (!hasPermission(c)) return "no_permission"
+        val dwell = cfg.optLong("dwellMs", 120000L).toInt()
+        val fence = Geofence.Builder()
+            .setRequestId(ID)
+            .setCircularRegion(cfg.getDouble("lat"), cfg.getDouble("lng"), cfg.getDouble("radius").toFloat())
+            .setExpirationDuration(Geofence.NEVER_EXPIRE)
+            .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_DWELL or Geofence.GEOFENCE_TRANSITION_EXIT)
+            .setLoiteringDelay(dwell)
+            .setNotificationResponsiveness(60_000)
+            .build()
+        val req = GeofencingRequest.Builder()
+            .setInitialTrigger(GeofencingRequest.INITIAL_TRIGGER_DWELL)
+            .addGeofence(fence)
+            .build()
+        return try {
+            client.addGeofences(req, intent(c))
+            "ok"
+        } catch (e: SecurityException) {
+            "no_permission"
+        }
+    }
+}
+
+object GeoNotify {
+    private const val CHANNEL = "geo_attendance"
+    const val NOTIF_ID = 7100
+    private val fmt = SimpleDateFormat("h:mm a", Locale("ar"))
+
+    fun time(t: Long): String = fmt.format(Date(t))
+
+    private fun ensureChannel(c: Context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, "الحضور بالموقع", NotificationManager.IMPORTANCE_HIGH))
+            }
+        }
+    }
+
+    private fun action(c: Context, code: Int, type: String, ref: Long): PendingIntent {
+        val i = Intent(c, GeoActionReceiver::class.java).putExtra("type", type).putExtra("ref", ref)
+        return PendingIntent.getBroadcast(c, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    fun show(c: Context, title: String, body: String, actions: List<Triple<String, String, Long>>) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(c, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        ensureChannel(c)
+        val open = c.packageManager.getLaunchIntentForPackage(c.packageName)
+        val b = NotificationCompat.Builder(c, CHANNEL)
+            .setSmallIcon(c.applicationInfo.icon)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+        if (open != null) b.setContentIntent(PendingIntent.getActivity(c, 7002, open, PendingIntent.FLAG_IMMUTABLE))
+        actions.forEachIndexed { i, (label, type, ref) -> b.addAction(0, label, action(c, 7200 + i, type, ref)) }
+        try { NotificationManagerCompat.from(c).notify(NOTIF_ID, b.build()) } catch (_: SecurityException) {}
+    }
+}
+
+class GeofenceReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        val ev = GeofencingEvent.fromIntent(intent) ?: return
+        if (ev.hasError()) return
+        val cfg = GeoStore.config(c) ?: return
+        if (!cfg.optBoolean("enabled")) return
+        val loc: Location? = ev.triggeringLocation
+        val now = System.currentTimeMillis()
+        when (ev.geofenceTransition) {
+            Geofence.GEOFENCE_TRANSITION_DWELL -> {
+                if (loc != null && !GeoStore.inside(cfg, loc.latitude, loc.longitude, Math.max(40.0, loc.accuracy.toDouble()))) return
+                // البقاء يُبلَّغ بعد مهلة التأكد، فوقت الوصول الفعلي قبلها
+                val at = now - cfg.optLong("dwellMs", 120000L)
+                GeoStore.push(c, "enter", at)
+                val open = cfg.optBoolean("open")
+                val pendingExit = cfg.optLong("pendingExit", 0L)
+                when {
+                    open && pendingExit > 0 -> {
+                        cfg.put("pendingExit", 0L); GeoStore.saveConfig(c, cfg.toString())
+                        GeoNotify.show(c, "عدت لموقع العمل", "سُجّلت فترة غيابك من ${GeoNotify.time(pendingExit)} استراحة.", emptyList())
+                    }
+                    open -> {}
+                    GeoStore.windowEnd(cfg, at) > 0 -> {
+                        cfg.put("open", true).put("openExtra", false).put("openAt", at); GeoStore.saveConfig(c, cfg.toString())
+                        GeoNotify.show(c, "سجّلنا حضورك ${GeoNotify.time(at)}", "وصلت إلى موقع العمل. إذا كانت زيارة فقط يمكنك التراجع.",
+                            listOf(Triple("تراجع (زيارة فقط)", "undoIn", at)))
+                    }
+                    else -> GeoNotify.show(c, "وصلت خارج وقت دوامك", "هل تم تكليفك بعمل إضافي اليوم؟ إذا نعم يبدأ احتسابه من ${GeoNotify.time(at)}.",
+                        listOf(Triple("نعم، ابدأ الإضافي", "otYes", at), Triple("لا، زيارة فقط", "otNo", at)))
+                }
+            }
+            Geofence.GEOFENCE_TRANSITION_EXIT -> {
+                val at = loc?.time?.takeIf { it in (now - 600_000)..now } ?: now
+                GeoStore.push(c, "exit", at)
+                if (!cfg.optBoolean("open")) return
+                val end = GeoStore.windowEnd(cfg, cfg.optLong("openAt", at))
+                val ending = cfg.optBoolean("openExtra") || end < 0 || at >= end - 30 * 60_000
+                if (ending) {
+                    cfg.put("open", false); GeoStore.saveConfig(c, cfg.toString())
+                    GeoNotify.show(c, "سجّلنا انصرافك ${GeoNotify.time(at)}", "غادرت موقع العمل.", listOf(Triple("تراجع (ما زلت أعمل)", "undoOut", at)))
+                } else {
+                    cfg.put("pendingExit", at); GeoStore.saveConfig(c, cfg.toString())
+                    val grace = cfg.optInt("grace", 45)
+                    GeoNotify.show(c, "غادرت موقع العمل ${GeoNotify.time(at)}",
+                        "إن لم تعد خلال $grace دقيقة يُسجَّل انصرافك ${GeoNotify.time(at)}. إن خرجت لاستراحة أو مشوار سيُحسب وقت الغياب استراحة عند عودتك.",
+                        listOf(Triple("انصرفت", "left", at), Triple("استراحة وسأعود", "onBreak", at)))
+                }
+            }
+        }
+    }
+}
+
+class GeoActionReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        val type = intent.getStringExtra("type") ?: return
+        val ref = intent.getLongExtra("ref", System.currentTimeMillis())
+        GeoStore.push(c, type, System.currentTimeMillis(), ref)
+        NotificationManagerCompat.from(c).cancel(GeoNotify.NOTIF_ID)
+        val cfg = GeoStore.config(c) ?: return
+        when (type) {
+            "undoIn" -> cfg.put("open", false)
+            "otYes" -> cfg.put("open", true).put("openExtra", true).put("openAt", ref)
+            "left" -> cfg.put("open", false).put("pendingExit", 0L)
+            "undoOut" -> cfg.put("open", true)
+        }
+        GeoStore.saveConfig(c, cfg.toString())
+    }
+}
+
+/** إعادة تسجيل المراقبة بعد إعادة تشغيل الجهاز أو تحديث التطبيق. */
+class GeoBootReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        try { GeoFence.apply(c) } catch (_: Throwable) {}
+    }
+}

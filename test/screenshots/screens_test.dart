@@ -15,6 +15,7 @@ import 'package:mihnivo/data/models.dart';
 import 'package:mihnivo/domain/assistant.dart';
 import 'package:mihnivo/domain/goals.dart';
 import 'package:mihnivo/domain/journal.dart';
+import 'package:mihnivo/domain/geo.dart';
 import 'package:mihnivo/domain/lab.dart';
 import 'package:mihnivo/domain/rights.dart';
 import 'package:mihnivo/domain/life.dart';
@@ -284,6 +285,30 @@ class FakeAssistant extends AssistantNotifier {
   Future<void> save(AssistantState v) async => state = AsyncData(v);
 }
 
+class FakeGeoSettings extends GeoSettingsNotifier {
+  FakeGeoSettings(this.on);
+  final bool on;
+  @override
+  Future<GeoSettings> build() async =>
+      GeoSettings(enabled: on, place: Workplace.square(const GeoPoint(24.7136, 46.6753), 120, name: 'المصنع — البوابة 3'));
+  @override
+  Future<void> save(GeoSettings v) async => state = AsyncData(v);
+}
+
+class FakeGeoState extends GeoStateNotifier {
+  FakeGeoState(this.away);
+  final bool away;
+  @override
+  Future<GeoState> build() async => away ? GeoState(pendingExit: fixedNow.subtract(const Duration(minutes: 12))) : const GeoState();
+  @override
+  Future<void> save(GeoState v) async => state = AsyncData(v);
+}
+
+class FakeGeoLog extends GeoLogNotifier {
+  @override
+  Future<GeoLog> build() async => const GeoLog();
+}
+
 Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
       overrides: [
         profileProvider.overrideWith(FakeProfile.new),
@@ -307,6 +332,9 @@ Widget app(Widget home, {required bool dark, int variant = 0}) => ProviderScope(
         goalsProvider.overrideWith(FakeGoals.new),
         journalProvider.overrideWith(FakeJournal.new),
         assistantStateProvider.overrideWith(FakeAssistant.new),
+        geoSettingsProvider.overrideWith(() => FakeGeoSettings(variant == 2)),
+        geoStateProvider.overrideWith(() => FakeGeoState(variant == 2)),
+        geoLogProvider.overrideWith(FakeGeoLog.new),
         marketDataProvider.overrideWith((ref) async => MarketData(GoldPrice(455.20, fixedNow.subtract(const Duration(minutes: 5))), fixedNow)),
       ],
       child: MaterialApp(
@@ -369,6 +397,7 @@ void main() {
     '38_share_story': (const ShareStudioScreen(), 1700),
     '39_share_prism': (const ShareStudioScreen(initial: CardKind.anniversary, initialStyle: CardStyle.prism, initialSize: CardSize.square), 1500),
     '40_journey_cinematic': (const CinematicJourney(), 844),
+    '41_home_geo_away': (const Shell(), 900),
   };
 
   for (final dark in [true, false]) {
@@ -378,7 +407,7 @@ void main() {
         tester.view.physicalSize = Size(390 * 2, e.value.$2 * 2);
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.reset);
-        await tester.pumpWidget(app(e.value.$1, dark: dark, variant: e.key == '21_home_hidden_money' ? 1 : 0));
+        await tester.pumpWidget(app(e.value.$1, dark: dark, variant: e.key == '21_home_hidden_money' ? 1 : (e.key == '41_home_geo_away' ? 2 : 0)));
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 200));
         }

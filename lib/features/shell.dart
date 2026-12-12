@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme.dart';
+import '../services/geo_service.dart';
 import '../services/notifications.dart';
 import 'home/home_screen.dart';
 import 'hubs/life_hub.dart';
@@ -31,6 +32,7 @@ class _ShellState extends ConsumerState<Shell> {
   Widget build(BuildContext context) {
     ref.watch(notificationSyncProvider); // يعيد جدولة الإشعارات عند أي تغيير
     ref.watch(liveNotificationProvider); // الإشعار المستمر أثناء الدوام
+    ref.watch(geoAgentProvider); // الحضور الذكي بالموقع
     final p = context.pal;
     return Scaffold(
       extendBody: true,

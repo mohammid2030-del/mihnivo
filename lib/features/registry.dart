@@ -7,6 +7,7 @@ import '../widgets/common.dart';
 import 'assistant/assistant_screen.dart';
 import 'assistant/balance_screen.dart';
 import 'attendance/attendance_log_screen.dart';
+import 'geo/workplace_screen.dart';
 import 'goals/goals_screen.dart';
 import 'journal/journal_screen.dart';
 import 'journey/journey_screen.dart';
@@ -56,6 +57,8 @@ final features = <Feature>[
       ['صلاة', 'أذان', 'مواقيت'], () => const PrayerScreen()),
   Feature('rights', 'حقوقي الوظيفية', 'من المصادر الحكومية الرسمية مع حاسبات', Icons.gavel_outlined, AppColors.green, Hub.work,
       ['حقوق', 'نظام العمل', 'نهاية الخدمة', 'مكافأة', 'استقالة', 'تجربة', 'إشعار', 'رمضان', 'مرضية'], () => const RightsScreen()),
+  Feature('geo', 'الحضور الذكي بالموقع', 'تسجيل تلقائي عند دخول موقع العمل والخروج منه', Icons.share_location, AppColors.blue, Hub.work,
+      ['موقع', 'تلقائي', 'جي بي اس', 'حضور تلقائي', 'خريطة', 'نطاق'], () => const GeoAttendanceScreen()),
   Feature('salary', 'الراتب', 'الصافي والبدلات والعمل الإضافي', Icons.account_balance_wallet_outlined, AppColors.blue, Hub.money,
       ['راتب', 'بدلات', 'تأمينات', 'إضافي', 'مسير'], () => const SalaryScreen(standalone: true)),
   Feature('planner', 'مخطط الراتب', 'المصروف اليومي الآمن والالتزامات', Icons.pie_chart_outline, AppColors.violet, Hub.money,

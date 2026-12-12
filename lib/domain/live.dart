@@ -38,13 +38,15 @@ class LiveState {
   bool forgotCheckout(DateTime now) => now.isAfter(expectedEnd.add(breaks).add(const Duration(hours: 4)));
 }
 
-LiveState liveState(AttendanceRecord r, WorkPattern pattern, SalaryConfig? salary, DateTime now) {
-  final shift = shiftForRecord(pattern, r, now: now);
+LiveState liveState(AttendanceRecord r, WorkPattern pattern, SalaryConfig? salary, DateTime now, {List<AttendanceRecord> records = const []}) {
+  final shift = r.extra ? null : shiftForRecord(pattern, r, now: now);
+  final earlier = earlierOnShift(pattern, records, r, now: now);
   // إذا كان الحضور ضمن المناوبة (أو قريبًا منها) فالنهاية هي نهاية المناوبة،
   // وإلا (يوم راحة أو مناوبة مختلفة) نحسب طول دوام يوم كامل من لحظة الحضور.
   final dailyLength = shift?.length ?? Duration(minutes: ((salary?.dailyHours ?? 8) * 60).round());
   ShiftInstance? matched;
-  if (shift != null &&
+  if (!r.extra &&
+      shift != null &&
       r.checkIn.isBefore(shift.end) &&
       r.checkIn.isAfter(shift.start.subtract(const Duration(hours: 3)))) {
     matched = shift;
@@ -67,7 +69,11 @@ LiveState liveState(AttendanceRecord r, WorkPattern pattern, SalaryConfig? salar
   if (shift == null) {
     overtime = worked;
   } else {
-    overtime = worked > shift.length ? worked - shift.length : Duration.zero;
+    // ما زاد عن المناوبة بعد احتساب ما عمله فيها قبل الخروج والعودة
+    final before = earlier > shift.length ? earlier - shift.length : Duration.zero;
+    final total = earlier + worked;
+    final after = total > shift.length ? total - shift.length : Duration.zero;
+    overtime = after - before;
   }
 
   double? income;

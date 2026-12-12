@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
+import '../../data/extra_models.dart';
+import '../../domain/assistant.dart' show leaveDayChecker;
+import '../../domain/geo.dart';
 import '../../domain/live.dart';
 import '../../domain/payroll.dart';
 import '../../domain/prayer.dart';
@@ -14,22 +17,50 @@ import '../../domain/schedule.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 
-/// تسجيل الانصراف مع ملخص واحتفال. يُستخدم من الرئيسية ومن شاشة الدوام المباشر.
+/// تسجيل الحضور أو الانصراف مع ملخص واحتفال. يُستخدم من الرئيسية ومن شاشة الدوام المباشر.
+/// خارج وقت الدوام لا يُسجّل حضور عادي: نسأل هل تم تكليفك بعمل إضافي؟ فإن نعم يُحسب كل الوقت إضافيًا.
 Future<void> checkInOrOut(BuildContext context, WidgetRef ref) async {
   HapticFeedback.mediumImpact();
   final pattern = ref.read(profileProvider).valueOrNull?.pattern;
   final salary = ref.read(salaryProvider).valueOrNull?.config;
-  final closed = await ref.read(attendanceProvider.notifier).toggle();
+  final n = ref.read(attendanceProvider.notifier);
+  if (n.openRecord == null && pattern != null) {
+    final now = DateTime.now();
+    final early = Duration(minutes: ref.read(geoSettingsProvider).valueOrNull?.earlyMinutes ?? 120);
+    final ws = shiftWindows(pattern, now.subtract(const Duration(days: 1)), now.add(const Duration(days: 1)),
+        early: early, isOff: leaveDayChecker(ref.read(leavesProvider).valueOrNull ?? const LeavesState()));
+    if (windowAt(ws, now) == null) {
+      final ok = await askAssignedOvertime(context);
+      if (ok == true) await n.checkInAt(now, extra: true);
+      if (ok == false && context.mounted) toast(context, 'لا يُسجّل الحضور خارج وقت دوامك إلا لعمل إضافي مكلّف به');
+      return;
+    }
+  }
+  final records = ref.read(attendanceProvider).valueOrNull ?? const <AttendanceRecord>[];
+  final closed = await n.toggle();
   if (closed != null && pattern != null && context.mounted) {
     final hide = ref.read(prefsProvider).valueOrNull?.hideHome ?? false;
-    await showShiftSummary(context, closed, pattern, salary, hideMoney: hide);
+    await showShiftSummary(context, closed, pattern, salary, hideMoney: hide, records: records);
   }
 }
 
+Future<bool?> askAssignedOvertime(BuildContext context) => showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.more_time, size: 32),
+        title: const Text('أنت خارج وقت دوامك'),
+        content: const Text('هل تم تكليفك بعمل إضافي اليوم؟\nإذا نعم، يبدأ احتساب العمل الإضافي من الآن بالثانية حسب أجرك.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم، ابدأ الإضافي')),
+        ],
+      ),
+    );
+
 Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPattern pattern, SalaryConfig? salary,
-    {bool hideMoney = false}) {
+    {bool hideMoney = false, List<AttendanceRecord> records = const []}) {
   final end = r.checkOut ?? DateTime.now();
-  final s = liveState(r, pattern, salary, end);
+  final s = liveState(r, pattern, salary, end, records: records);
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
@@ -166,7 +197,7 @@ class LiveScreen extends ConsumerWidget {
     final p = context.pal;
     final now = watchNow(ref);
     final pattern = ref.watch(profileProvider).valueOrNull?.pattern;
-    ref.watch(attendanceProvider);
+    final records = ref.watch(attendanceProvider).valueOrNull ?? const [];
     final open = ref.read(attendanceProvider.notifier).openRecord;
     final salary = ref.watch(salaryProvider).valueOrNull?.config;
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
@@ -196,7 +227,7 @@ class LiveScreen extends ConsumerWidget {
         FilledButton.icon(onPressed: () => checkInOrOut(context, ref), icon: const Icon(Icons.login), label: const Text('تسجيل الحضور')),
       ]);
     } else {
-      final s = liveState(open, pattern, salary, now);
+      final s = liveState(open, pattern, salary, now, records: records);
       final remaining = s.remainingAt(now);
       final endShown = s.expectedEnd.add(s.breaks);
       final prayersIn = prayersBetween(open.checkIn, endShown, prefs.city).where((x) => x.time.isAfter(now)).toList();

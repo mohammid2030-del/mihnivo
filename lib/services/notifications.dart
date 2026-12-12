@@ -192,7 +192,7 @@ final liveNotificationProvider = FutureProvider<void>((ref) async {
     await NotificationService.instance.cancelLive();
     return;
   }
-  final s = liveState(open, pattern, salary, DateTime.now());
+  final s = liveState(open, pattern, salary, DateTime.now(), records: records);
   await NotificationService.instance.showLive(
     end: s.expectedEnd.add(s.breaks),
     title: open.onBreak ? 'في استراحة · مهنيفو' : 'في الدوام · مهنيفو',

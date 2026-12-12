@@ -99,27 +99,53 @@ ShiftInstance? shiftForRecord(WorkPattern p, AttendanceRecord r, {DateTime? now}
   return best ?? instanceOn(p, day);
 }
 
-/// العمل الإضافي في فترة:
-/// - يوم فيه مناوبة: ما زاد عن طول المناوبة.
+/// العمل الإضافي في فترة (بدقة الثانية):
+/// - عمل إضافي مكلّف به (خارج الدوام): كل وقته.
 /// - يوم راحة: كل ساعات العمل.
+/// - يوم فيه مناوبة: ما زاد مجموع سجلاتها (إن خرج وعاد) عن طول المناوبة.
 Duration overtimeIn(WorkPattern p, List<AttendanceRecord> records, DateTime from, DateTime to) {
   var total = Duration.zero;
+  final perShift = <DateTime, Duration>{};
+  final lengths = <DateTime, Duration>{};
   for (final r in records) {
     if (r.checkOut == null) continue;
     if (r.checkIn.isBefore(from) || !r.checkIn.isBefore(to)) continue;
     final worked = r.workedUntil(r.checkOut!);
+    if (r.extra) {
+      total += worked;
+      continue;
+    }
     final s = shiftForRecord(p, r);
     if (s == null) {
       total += worked;
-    } else if (worked > s.length) {
-      total += worked - s.length;
+    } else {
+      perShift[s.start] = (perShift[s.start] ?? Duration.zero) + worked;
+      lengths[s.start] = s.length;
     }
+  }
+  for (final e in perShift.entries) {
+    final len = lengths[e.key]!;
+    if (e.value > len) total += e.value - len;
   }
   return total;
 }
 
+/// ما عمله في نفس المناوبة قبل هذا السجل (سجلات مغلقة غير إضافية).
+Duration earlierOnShift(WorkPattern p, List<AttendanceRecord> records, AttendanceRecord r, {DateTime? now}) {
+  if (r.extra) return Duration.zero;
+  final s = shiftForRecord(p, r, now: now);
+  if (s == null) return Duration.zero;
+  var d = Duration.zero;
+  for (final o in records) {
+    if (o.id == r.id || o.extra || o.checkOut == null || !o.checkIn.isBefore(r.checkIn)) continue;
+    final os = shiftForRecord(p, o);
+    if (os != null && os.start == s.start) d += o.workedUntil(o.checkOut!);
+  }
+  return d;
+}
+
 Payslip payslip(SalaryConfig c, Duration overtime) {
-  final hours = overtime.inMinutes / 60.0;
+  final hours = overtime.inMicroseconds / Duration.microsecondsPerHour;
   return Payslip(c.gross, overtime, hours * c.overtimeHourly, c.gosi, c.otherDeductions);
 }
 

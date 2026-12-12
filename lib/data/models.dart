@@ -173,7 +173,17 @@ class AttendanceRecord {
   final DateTime? checkOut;
   final Duration breaks; // مجموع الاستراحات المنتهية
   final DateTime? openBreak; // بداية استراحة جارية
-  const AttendanceRecord({required this.id, required this.checkIn, this.checkOut, this.breaks = Duration.zero, this.openBreak});
+  final bool extra; // عمل إضافي مكلّف به: كل وقته يُحسب إضافيًا
+  final String source; // manual | geo
+  const AttendanceRecord({
+    required this.id,
+    required this.checkIn,
+    this.checkOut,
+    this.breaks = Duration.zero,
+    this.openBreak,
+    this.extra = false,
+    this.source = 'manual',
+  });
 
   bool get isOpen => checkOut == null;
   bool get onBreak => openBreak != null && checkOut == null;
@@ -199,6 +209,8 @@ class AttendanceRecord {
         checkOut: r['check_out'] == null ? null : DateTime.fromMillisecondsSinceEpoch(r['check_out'] as int),
         breaks: Duration(milliseconds: (r['brk'] as num?)?.toInt() ?? 0),
         openBreak: r['open_brk'] == null ? null : DateTime.fromMillisecondsSinceEpoch((r['open_brk'] as num).toInt()),
+        extra: ((r['extra'] as num?) ?? 0) != 0,
+        source: r['source'] as String? ?? 'manual',
       );
 }
 
