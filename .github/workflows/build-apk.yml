@@ -61,6 +61,7 @@ jobs:
           files: screenshots.zip
 
       - name: Publish APK as a release
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

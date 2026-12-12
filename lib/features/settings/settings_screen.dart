@@ -8,8 +8,10 @@ import 'package:path/path.dart' as pth;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../services/events_service.dart';
 import '../../services/notifications.dart';
 import '../../services/secure_files.dart';
 import '../../state/providers.dart';
@@ -24,6 +26,39 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   void _go(BuildContext context, Widget w) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => w));
+
+  Future<void> _pickCountry(BuildContext context, WidgetRef ref, Prefs prefs) async {
+    final code = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text('دولة العمل', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('تتغير معها العملة، وحقوقي، والعطل الرسمية، والفعاليات، وطريقة حساب العمل الإضافي والاشتراكات.',
+                style: TextStyle(fontSize: 12, color: ctx.pal.muted, height: 1.5)),
+          ),
+          for (final c in countries)
+            ListTile(
+              title: Text(c.name),
+              subtitle: Text('${c.lawLabel} · ${c.currencyName}', style: const TextStyle(fontSize: 12)),
+              trailing: c.code == prefs.country ? const Icon(Icons.check, color: AppColors.blue) : null,
+              onTap: () => Navigator.pop(ctx, c.code),
+            ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (code == null || code == prefs.country) return;
+    await changeCountry(ref, code);
+    await ref.read(eventsPrefsProvider.notifier).resetForCountry();
+    if (!context.mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+  }
 
   Future<String?> _askPassword(BuildContext context, String title) async {
     final c = TextEditingController();
@@ -182,7 +217,7 @@ class SettingsScreen extends ConsumerWidget {
                 value: salary == null ? 'غير مُدخل' : 'يُصرف يوم ${salary.payday}',
                 onTap: () => _go(context, const SalarySetupScreen()),
               ),
-              const ListRow(icon: Icons.public, label: 'نظام العمل', value: 'السعودية', last: true),
+              ListRow(icon: Icons.public, label: 'دولة العمل', value: prefs.countryInfo.name, last: true, onTap: () => _pickCountry(context, ref, prefs)),
             ]),
             const SectionLabel('المظهر واللغة'),
             GlassCard(
@@ -196,7 +231,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 const ListRow(label: 'اللغة', value: 'العربية'),
-                const ListRow(label: 'العملة', value: 'ريال سعودي'),
+                ListRow(label: 'العملة', value: prefs.countryInfo.currencyName),
               ListRow(label: 'تخصيص الرئيسية', last: true, onTap: () => _go(context, const HomeCustomizeScreen())),
               ]),
             ),
@@ -237,7 +272,7 @@ class SettingsScreen extends ConsumerWidget {
               ListRow(label: 'حذف جميع البيانات', color: p.red, last: true, onTap: () => _confirmWipe(context, ref)),
             ]),
             const SizedBox(height: 16),
-            Center(child: Text('Mihnivo 1.9.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
+            Center(child: Text('Mihnivo 1.10.0', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 11, color: p.muted))),
           ],
         ),
       ),

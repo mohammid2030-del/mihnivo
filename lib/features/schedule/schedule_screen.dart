@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -75,7 +76,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
     final kinds = {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k};
     final occ = occasionsBetween(_anchor.subtract(const Duration(days: 7)), DateTime(_anchor.year + (_view == 2 ? 1 : 0), _anchor.month + (_view == 2 ? 0 : 2)),
-        kinds: kinds);
+        kinds: kinds, country: activeCountry.code);
     final selOcc = occasionsOn(occ, _selected);
     final evs = ref.watch(eventsProvider).valueOrNull?.pack.events ?? const <SaEvent>[];
     final selEv = eventsOn(evs, _selected);

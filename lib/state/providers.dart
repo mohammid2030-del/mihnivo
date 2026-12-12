@@ -17,6 +17,7 @@ import '../domain/life.dart';
 import '../domain/payroll.dart';
 import '../domain/ready.dart';
 import '../domain/work_cost.dart';
+import '../core/country.dart';
 
 /// قاعدة البيانات (تُفتح مرة واحدة).
 final databaseProvider = FutureProvider<AppDatabase>((ref) => AppDatabase.open());
@@ -257,6 +258,7 @@ class Prefs {
   final bool journalLock; // قفل اليوميات بالبصمة
   final int contractEndMs; // تاريخ انتهاء عقد العمل (0 = غير محدد)
   final List<String> hiddenOccasions; // أنواع المناسبات المخفية من التقويم
+  final String country; // رمز الدولة: SA أو AE
   const Prefs({
     this.cityIndex = 0,
     this.notifyShift = true,
@@ -271,7 +273,10 @@ class Prefs {
     this.journalLock = false,
     this.contractEndMs = 0,
     this.hiddenOccasions = const [],
+    this.country = 'SA',
   });
+
+  Country get countryInfo => countryByCode(country);
 
   DateTime? get contractEnd => contractEndMs == 0 ? null : DateTime.fromMillisecondsSinceEpoch(contractEndMs);
 
@@ -296,6 +301,7 @@ class Prefs {
     bool? journalLock,
     int? contractEndMs,
     List<String>? hiddenOccasions,
+    String? country,
   }) =>
       Prefs(
         cityIndex: cityIndex ?? this.cityIndex,
@@ -311,6 +317,7 @@ class Prefs {
         journalLock: journalLock ?? this.journalLock,
         contractEndMs: contractEndMs ?? this.contractEndMs,
         hiddenOccasions: hiddenOccasions ?? this.hiddenOccasions,
+        country: country ?? this.country,
       );
 
   Map<String, dynamic> toJson() => {
@@ -327,6 +334,7 @@ class Prefs {
         'jl': journalLock,
         'ce': contractEndMs,
         'ho2': hiddenOccasions,
+        'cc': country,
       };
 
   factory Prefs.fromJson(Map<String, dynamic> j) => Prefs(
@@ -343,6 +351,7 @@ class Prefs {
         journalLock: j['jl'] as bool? ?? false,
         contractEndMs: (j['ce'] as num? ?? 0).toInt(),
         hiddenOccasions: (j['ho2'] as List?)?.cast<String>() ?? const [],
+        country: j['cc'] as String? ?? 'SA',
       );
 
   /// يضمن ظهور أي بطاقة جديدة تُضاف في إصدارات لاحقة.
@@ -702,3 +711,25 @@ class GeoLogNotifier extends JsonNotifier<GeoLog> {
 }
 
 final geoLogProvider = AsyncNotifierProvider<GeoLogNotifier, GeoLog>(GeoLogNotifier.new);
+
+
+// ---------------- الدولة ----------------
+
+/// يغيّر الدولة: يحدّث التفضيلات (ومدينة الصلاة إن لم تكن من الدولة الجديدة)، ويحوّل إعدادات الراتب لقواعدها.
+Future<void> changeCountry(WidgetRef ref, String code) async {
+  final prefs = await ref.read(prefsProvider.future);
+  final c = countryByCode(code);
+  final cityOk = prefs.city.country == c.code;
+  await ref.read(prefsProvider.notifier).save(prefs.copyWith(
+        country: c.code,
+        cityIndex: cityOk ? prefs.cityIndex : cityIndexByName(c.defaultCity),
+      ));
+  // الإجازة السنوية في الإمارات 30 يومًا بعد سنة خدمة
+  final leaves = await ref.read(leavesProvider.future);
+  if (c.code == 'AE' && leaves.annualEntitlement < 30) await ref.read(leavesProvider.notifier).setEntitlement(30);
+  final salary = await ref.read(salaryProvider.future);
+  final cfg = salary.config;
+  if (cfg != null && cfg.country != c.code) {
+    await ref.read(salaryProvider.notifier).saveConfig(cfg.withCountry(c.code));
+  }
+}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/country.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
@@ -87,7 +88,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
-                const ScreenHeader(title: 'المؤتمرات والفعاليات', subtitle: 'في المملكة، بمواعيدها ومصادرها'),
+                ScreenHeader(title: 'المؤتمرات والفعاليات', subtitle: 'في ${activeCountry.name}، بمواعيدها ومصادرها'),
                 const SizedBox(height: 12),
                 if (!v.prefs.changesSeen && v.prefs.changes.isNotEmpty) ...[
                   _ChangesCard(changes: v.prefs.changes),

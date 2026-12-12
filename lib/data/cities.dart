@@ -3,7 +3,8 @@ class City {
   final double lat;
   final double lng;
   final double tz; // فرق التوقيت عن غرينتش بالساعات
-  const City(this.name, this.lat, this.lng, this.tz);
+  final String country;
+  const City(this.name, this.lat, this.lng, this.tz, [this.country = 'SA']);
 }
 
 const cities = <City>[
@@ -25,10 +26,21 @@ const cities = <City>[
   City('الجبيل', 27.0174, 49.6225, 3),
   City('ينبع', 24.0895, 38.0618, 3),
   City('الخرج', 24.1556, 47.3120, 3),
-  City('دبي', 25.2048, 55.2708, 4),
-  City('أبوظبي', 24.4539, 54.3773, 4),
-  City('الدوحة', 25.2854, 51.5310, 3),
-  City('الكويت', 29.3759, 47.9774, 3),
-  City('المنامة', 26.2285, 50.5860, 3),
-  City('مسقط', 23.5880, 58.3829, 4),
+  City('دبي', 25.2048, 55.2708, 4, 'AE'),
+  City('أبوظبي', 24.4539, 54.3773, 4, 'AE'),
+  City('الدوحة', 25.2854, 51.5310, 3, 'QA'),
+  City('الكويت', 29.3759, 47.9774, 3, 'KW'),
+  City('المنامة', 26.2285, 50.5860, 3, 'BH'),
+  City('مسقط', 23.5880, 58.3829, 4, 'OM'),
+  City('الشارقة', 25.3463, 55.4209, 4, 'AE'),
+  City('عجمان', 25.4052, 55.5136, 4, 'AE'),
+  City('العين', 24.2075, 55.7447, 4, 'AE'),
+  City('رأس الخيمة', 25.8007, 55.9762, 4, 'AE'),
+  City('الفجيرة', 25.1288, 56.3265, 4, 'AE'),
+  City('أم القيوين', 25.5647, 55.5552, 4, 'AE'),
 ];
+
+int cityIndexByName(String name) {
+  final i = cities.indexWhere((c) => c.name == name);
+  return i < 0 ? 0 : i;
+}

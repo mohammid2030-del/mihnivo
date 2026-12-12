@@ -54,21 +54,33 @@ int hijriMonthLength(int y, int m) {
   return b.difference(a).inDays;
 }
 
-List<Occasion> _hijriOccasions(int y) {
+List<Occasion> _hijriOccasions(int y, String cc) {
+  final ae = cc == 'AE';
   final out = <Occasion>[];
   void add(int m, int d, String t, OccasionKind k, {int days = 1, String? note}) {
     final g = fromHijri(y, m, d);
     if (g != null) out.add(Occasion(g, t, k, days: days, hijri: true, note: note));
   }
 
-  add(1, 1, 'رأس السنة الهجرية $y', OccasionKind.islamic);
+  add(1, 1, 'رأس السنة الهجرية $y', ae ? OccasionKind.holiday : OccasionKind.islamic, note: ae ? 'إجازة رسمية يوم واحد.' : null);
   add(1, 10, 'يوم عاشوراء', OccasionKind.islamic);
+  if (ae) add(3, 12, 'المولد النبوي الشريف', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.');
   add(9, 1, 'شهر رمضان', OccasionKind.islamic,
-      days: hijriMonthLength(y, 9), note: 'تُخفّض ساعات العمل الفعلية للمسلمين إلى 6 ساعات يوميًا أو 36 ساعة أسبوعيًا.');
+      days: hijriMonthLength(y, 9),
+      note: ae
+          ? 'تُخفّض ساعات العمل في القطاع الخاص ساعتين يوميًا.'
+          : 'تُخفّض ساعات العمل الفعلية للمسلمين إلى 6 ساعات يوميًا أو 36 ساعة أسبوعيًا.');
   add(9, 21, 'العشر الأواخر من رمضان', OccasionKind.islamic);
   // إجازة الفطر: 4 أيام من اليوم التالي للتاسع والعشرين من رمضان
   final r29 = fromHijri(y, 9, 29);
-  if (r29 != null) {
+  final s3 = fromHijri(y, 10, 3);
+  if (ae && r29 != null && s3 != null) {
+    // الإمارات: من 29 رمضان إلى 3 شوال، ويُضاف 30 رمضان إن اكتمل الشهر
+    out.add(Occasion(r29, 'إجازة عيد الفطر', OccasionKind.holiday,
+        days: s3.difference(r29).inDays + 1,
+        hijri: true,
+        note: 'من 29 رمضان إلى 3 شوال، ويُضاف 30 رمضان إن اكتمل الشهر. الموعد النهائي يعلنه الإعلان الرسمي.'));
+  } else if (r29 != null) {
     out.add(Occasion(r29.add(const Duration(days: 1)), 'إجازة عيد الفطر', OccasionKind.holiday,
         days: 4, hijri: true, note: 'تبدأ من اليوم التالي للتاسع والعشرين من رمضان حسب نظام العمل، والموعد النهائي يعلنه الإعلان الرسمي.'));
   }
@@ -79,10 +91,19 @@ List<Occasion> _hijriOccasions(int y) {
   return out;
 }
 
-List<Occasion> _gregorianOccasions(int y) => [
-      Occasion(DateTime(y, 2, 22), 'يوم التأسيس', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.'),
-      Occasion(DateTime(y, 9, 23), 'اليوم الوطني السعودي', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.'),
-      Occasion(DateTime(y, 3, 11), 'يوم العلم السعودي', OccasionKind.national),
+List<Occasion> _gregorianOccasions(int y, String cc) => [
+      if (cc == 'AE') ...[
+        Occasion(DateTime(y, 1, 1), 'رأس السنة الميلادية', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.'),
+        Occasion(DateTime(y, 12, 2), 'عيد الاتحاد (اليوم الوطني)', OccasionKind.holiday, days: 2, note: 'إجازة رسمية يومان: 2 و3 ديسمبر.'),
+        Occasion(DateTime(y, 3, 15), 'يوم الطفل الإماراتي', OccasionKind.national),
+        Occasion(DateTime(y, 8, 28), 'يوم المرأة الإماراتية', OccasionKind.national),
+        Occasion(DateTime(y, 11, 3), 'يوم العلم الإماراتي', OccasionKind.national),
+        Occasion(DateTime(y, 11, 30), 'يوم الشهيد', OccasionKind.national),
+      ] else ...[
+        Occasion(DateTime(y, 2, 22), 'يوم التأسيس', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.'),
+        Occasion(DateTime(y, 9, 23), 'اليوم الوطني السعودي', OccasionKind.holiday, note: 'إجازة رسمية يوم واحد.'),
+        Occasion(DateTime(y, 3, 11), 'يوم العلم السعودي', OccasionKind.national),
+      ],
       Occasion(DateTime(y, 3, 8), 'اليوم العالمي للمرأة', OccasionKind.international),
       Occasion(DateTime(y, 3, 21), 'يوم الأم', OccasionKind.international, note: 'يُحتفل به في 21 مارس في معظم الدول العربية.'),
       Occasion(DateTime(y, 4, 7), 'يوم الصحة العالمي', OccasionKind.international),
@@ -101,14 +122,15 @@ List<Occasion> _gregorianOccasions(int y) => [
     ];
 
 /// كل المناسبات التي تتقاطع مع الفترة [from, to).
-List<Occasion> occasionsBetween(DateTime from, DateTime to, {Set<OccasionKind> kinds = const {...OccasionKind.values}}) {
+List<Occasion> occasionsBetween(DateTime from, DateTime to,
+    {Set<OccasionKind> kinds = const {...OccasionKind.values}, String country = 'SA'}) {
   final out = <Occasion>[];
   for (var y = from.year; y <= to.year; y++) {
-    out.addAll(_gregorianOccasions(y));
+    out.addAll(_gregorianOccasions(y, country));
   }
   final hy1 = hijriYearOf(from) - 1, hy2 = hijriYearOf(to);
   for (var y = hy1; y <= hy2; y++) {
-    out.addAll(_hijriOccasions(y));
+    out.addAll(_hijriOccasions(y, country));
   }
   final f = dateOnly(from), t = dateOnly(to);
   return out.where((o) => kinds.contains(o.kind) && !o.end.isBefore(f) && o.start.isBefore(t)).toList()

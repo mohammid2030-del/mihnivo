@@ -24,14 +24,22 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
-        child: ListView.builder(
-          itemCount: cities.length,
-          itemBuilder: (_, i) => ListTile(
-            title: Text(cities[i].name),
-            trailing: i == prefs.cityIndex ? const Icon(Icons.check, color: AppColors.blue) : null,
-            onTap: () => Navigator.pop(c, i),
-          ),
-        ),
+        child: Builder(builder: (_) {
+          // مدن دولة العمل أولًا
+          final order = [for (var k = 0; k < cities.length; k++) k]
+            ..sort((a, b) => (cities[a].country == prefs.country ? 0 : 1).compareTo(cities[b].country == prefs.country ? 0 : 1));
+          return ListView.builder(
+            itemCount: order.length,
+            itemBuilder: (_, j) {
+              final i = order[j];
+              return ListTile(
+                title: Text(cities[i].name),
+                trailing: i == prefs.cityIndex ? const Icon(Icons.check, color: AppColors.blue) : null,
+                onTap: () => Navigator.pop(c, i),
+              );
+            },
+          );
+        }),
       ),
     );
     if (i != null) await ref.read(prefsProvider.notifier).save(prefs.copyWith(cityIndex: i));
@@ -79,7 +87,7 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       const Text('الصلاة والدوام', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                       Row(children: [
-                        Text('${city.name} · تقويم أم القرى · يُحسب على جهازك', style: TextStyle(fontSize: 11, color: p.muted)),
+                        Text('${city.name} · ${city.country == 'AE' ? 'زاوية 18.2° (تقريبي، قد يختلف دقائق عن تقويم الأوقاف)' : 'تقويم أم القرى'} · يُحسب على جهازك', style: TextStyle(fontSize: 11, color: p.muted)),
                         Icon(Icons.expand_more, size: 14, color: p.muted),
                       ]),
                     ]),

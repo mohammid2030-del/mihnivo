@@ -9,8 +9,10 @@ import '../../data/models.dart';
 import '../../domain/payroll.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../../core/country.dart';
 
-Future<double?> askNumber(BuildContext context, String title, {double? initial, String suffix = 'ر.س'}) async {
+Future<double?> askNumber(BuildContext context, String title, {double? initial, String? suffix}) async {
+  suffix ??= cur;
   final c = TextEditingController(text: initial == null || initial == 0 ? '' : initial.toStringAsFixed(0));
   final v = await showDialog<double>(
     context: context,
@@ -79,7 +81,7 @@ class PlannerScreen extends ConsumerWidget {
       );
     }
 
-    final net = payslip(salary, overtimeIn(pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1))).net;
+    final net = payslipFor(salary, pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1)).net;
     final payday = nextPayday(now, salary.payday);
     final following = nextPayday(payday.add(const Duration(days: 1)), salary.payday);
     final cycleDays = daysBetween(payday, following).clamp(1, 62);
@@ -130,7 +132,7 @@ class PlannerScreen extends ConsumerWidget {
                         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                           Text(money(daily < 0 ? 0 : daily), style: TextStyle(fontSize: 36, fontWeight: FontWeight.w700, color: daily < 0 ? p.red : p.text)),
                           const SizedBox(width: 6),
-                          Text('ر.س / يوم', style: TextStyle(fontSize: 13, color: p.sub)),
+                          Text('$cur / يوم', style: TextStyle(fontSize: 13, color: p.sub)),
                         ]),
                       ]),
                     ),
@@ -183,7 +185,7 @@ class PlannerScreen extends ConsumerWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Row(children: [
                     const Expanded(child: Text('نسبة الادخار', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-                    Text('${money(save)} ر.س', style: TextStyle(fontSize: 12, color: p.greenSoft)),
+                    Text('${money(save)} $cur', style: TextStyle(fontSize: 12, color: p.greenSoft)),
                   ]),
                   const SizedBox(height: 10),
                   Segmented(
@@ -236,7 +238,7 @@ class PlannerScreen extends ConsumerWidget {
               FilledButton(
                 onPressed: () async {
                   await n.save(plan.copyWith(approved: true));
-                  if (context.mounted) toast(context, 'اعتمدت الخطة. مصروفك اليومي ${money(daily < 0 ? 0 : daily)} ر.س');
+                  if (context.mounted) toast(context, 'اعتمدت الخطة. مصروفك اليومي ${money(daily < 0 ? 0 : daily)} $cur');
                 },
                 child: Text(plan.approved ? 'تحديث الخطة' : 'اعتماد الخطة'),
               ),
@@ -266,7 +268,7 @@ class _CommitmentsSheet extends ConsumerWidget {
             TextField(
               controller: amount,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'المبلغ', suffixText: 'ر.س'),
+              decoration: InputDecoration(labelText: 'المبلغ', suffixText: cur),
             ),
             const SizedBox(height: 10),
             Row(children: [

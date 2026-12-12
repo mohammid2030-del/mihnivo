@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/country.dart';
 import 'core/theme.dart';
 import 'features/lock_screen.dart';
 import 'features/onboarding/welcome_screen.dart';
@@ -20,6 +21,7 @@ class MihnivoApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(profileProvider);
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
+    activeCountry = prefs.countryInfo; // العملة والقواعد المعروضة في كل الشاشات
     return MaterialApp(
       title: 'مهنيفو',
       debugShowCheckedModeBanner: false,
@@ -33,7 +35,9 @@ class MihnivoApp extends ConsumerWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: profile.when(
+      home: KeyedSubtree(
+        key: ValueKey(prefs.country), // تغيير الدولة يعيد بناء الواجهة بعملتها وقواعدها
+        child: profile.when(
         data: (p) => p.pattern == null ? const WelcomeScreen() : const LockGate(child: Shell()),
         loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
         error: (e, _) => Scaffold(
@@ -43,6 +47,7 @@ class MihnivoApp extends ConsumerWidget {
               child: Text('تعذّر فتح البيانات:\n$e', textAlign: TextAlign.center),
             ),
           ),
+        ),
         ),
       ),
     );

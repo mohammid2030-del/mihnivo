@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "country": "AE",
+  "updatedAt": "2026-12-12",
+  "note": "كل فعالية لها مصدر. «رسمي» يعني موقع الجهة المنظمة أو موقعًا حكوميًا، و«خبر» يعني تقريرًا صحفيًا ينقل إعلان الجهة المنظمة. الأوقات تُعرض فقط إذا أعلنتها الجهة المنظمة.",
+  "events": [
+    {
+      "id": "dsf-2026",
+      "title": "مهرجان دبي للتسوق (الدورة 32)",
+      "kind": "festival",
+      "sector": "tourism",
+      "city": "دبي",
+      "venue": null,
+      "organizer": "مؤسسة دبي للمهرجانات والتجزئة",
+      "start": "2026-12-04",
+      "end": "2027-01-17",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": "45 يومًا من العروض والفعاليات في أنحاء دبي.",
+      "source": {
+        "url": "https://www.wam.ae/en/article/c3kz7md-dubai-unveils-its-2027-retail-calendar",
+        "label": "وكالة أنباء الإمارات (وام)",
+        "kind": "news"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "idex-2027",
+      "title": "معرض الدفاع الدولي IDEX و NAVDEX 2027",
+      "kind": "exhibition",
+      "sector": "defense",
+      "city": "أبوظبي",
+      "venue": "مركز أدنيك أبوظبي",
+      "organizer": "مجموعة أدنيك",
+      "start": "2027-01-25",
+      "end": "2027-01-29",
+      "hours": {
+        "from": "09:00",
+        "to": "17:00"
+      },
+      "status": "rescheduled",
+      "previous": {
+        "start": "2027-01-21",
+        "end": "2027-01-25"
+      },
+      "note": "أُعلن سابقًا من 21 إلى 25 يناير 2027، والموقع الرسمي يذكر الآن 25 إلى 29 يناير.",
+      "source": {
+        "url": "https://idexuae.ae/",
+        "label": "الموقع الرسمي للمعرض",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "whx-2027",
+      "title": "معرض الصحة العالمي WHX دبي 2027",
+      "kind": "exhibition",
+      "sector": "health",
+      "city": "دبي",
+      "venue": "مركز دبي للمعارض (إكسبو سيتي) ومركز دبي التجاري العالمي",
+      "organizer": null,
+      "start": "2027-01-25",
+      "end": "2027-01-28",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": "امتداد لمعرض الصحة العربي.",
+      "source": {
+        "url": "https://www.worldhealthexpo.com/events/healthcare/dubai/overview/general-event-faqs/",
+        "label": "الموقع الرسمي للمعرض",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "wgs-2027",
+      "title": "القمة العالمية للحكومات 2027",
+      "kind": "conference",
+      "sector": "other",
+      "city": "دبي",
+      "venue": null,
+      "organizer": null,
+      "start": "2027-02-01",
+      "end": "2027-02-03",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": null,
+      "source": {
+        "url": "https://mediaoffice.ae/en/news/2026/february/08-02/guided-by-the-vision-of-uae-president-and-mohammed-bin-rashid-wgs2027-set-from-1-to-3-feb",
+        "label": "المكتب الإعلامي لحكومة دبي",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "gulfood-2027",
+      "title": "معرض الخليج للأغذية Gulfood 2027",
+      "kind": "exhibition",
+      "sector": "food",
+      "city": "دبي",
+      "venue": "مركز دبي التجاري العالمي ومركز دبي للمعارض (إكسبو سيتي)",
+      "organizer": null,
+      "start": "2027-03-15",
+      "end": "2027-03-19",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": null,
+      "source": {
+        "url": "https://www.portugalglobal.pt/noticias/2026/outubro/gulfood-2027-reune-industria-alimentar-global-no-dubai/",
+        "label": "الوكالة البرتغالية للتجارة والاستثمار",
+        "kind": "news"
+      },
+      "verifiedAt": "2026-12-12"
+    },
+    {
+      "id": "airshow-2027",
+      "title": "معرض دبي للطيران 2027",
+      "kind": "exhibition",
+      "sector": "tech",
+      "city": "دبي",
+      "venue": "موقع معرض دبي للطيران، دبي ورلد سنترال",
+      "organizer": null,
+      "start": "2027-11-15",
+      "end": "2027-11-19",
+      "hours": null,
+      "status": "scheduled",
+      "previous": null,
+      "note": null,
+      "source": {
+        "url": "https://dubaiairshow.aero/",
+        "label": "الموقع الرسمي للمعرض",
+        "kind": "official"
+      },
+      "verifiedAt": "2026-12-12"
+    }
+  ]
+}

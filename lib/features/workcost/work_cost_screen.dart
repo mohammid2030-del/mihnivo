@@ -12,6 +12,7 @@ import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
 import '../salary/salary_screen.dart' show monthKey;
 import '../salary/salary_setup_screen.dart';
+import '../../core/country.dart';
 
 class WorkCostScreen extends ConsumerStatefulWidget {
   const WorkCostScreen({super.key});
@@ -67,7 +68,7 @@ class _WorkCostScreenState extends ConsumerState<WorkCostScreen> {
     final pattern = ref.watch(profileProvider).valueOrNull?.pattern;
     final records = ref.watch(attendanceProvider).valueOrNull ?? const <AttendanceRecord>[];
     final hide = ref.watch(prefsProvider).valueOrNull?.hideHome ?? false;
-    String m(double v) => hide ? '•••• ر.س' : '${money(v)} ر.س';
+    String m(double v) => hide ? '•••• $cur' : '${money(v)} $cur';
 
     final month = DateTime(now.year, now.month + _offset);
 
@@ -76,7 +77,7 @@ class _WorkCostScreenState extends ConsumerState<WorkCostScreen> {
       final rec = salary?.received[monthKey(mo)];
       if (rec != null) return rec;
       if (c == null || pattern == null) return 0;
-      return payslip(c, overtimeIn(pattern, records, DateTime(mo.year, mo.month), DateTime(mo.year, mo.month + 1))).net;
+      return payslipFor(c, pattern, records, DateTime(mo.year, mo.month), DateTime(mo.year, mo.month + 1)).net;
     }
 
     WorkCostReport reportFor(DateTime mo) {
@@ -241,7 +242,7 @@ class _WorkCostScreenState extends ConsumerState<WorkCostScreen> {
                     TapBarChart(
                       values: monthTotals,
                       labels: [for (final mo in months) arabicMonths[mo.month - 1]],
-                      format: (v) => hide ? '••••' : '${money(v)} ر.س',
+                      format: (v) => hide ? '••••' : '${money(v)} $cur',
                       color: AppColors.amber,
                     ),
                     const EstimateNote('المصاريف المتكررة للأشهر السابقة تُقدَّر بعدد أيام حضورك الفعلية، وتُضاف المصاريف المسجلة بتاريخها.'),

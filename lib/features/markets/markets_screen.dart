@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/payroll.dart';
+import '../../core/country.dart';
 import '../../services/markets.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
@@ -42,7 +43,8 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
     final md = data.valueOrNull;
     final list = markets.where((m) => _region == 0 || (_region == 1 ? m.gulf : !m.gulf)).toList();
     final g = md?.gold;
-    final gold = g == null ? null : g.gram24Sar * _karat / 24;
+    // السعر محفوظ بالريال (3.75 للدولار) ويُحوّل لعملة الدولة المختارة بسعر ربطها بالدولار
+    final gold = g == null ? null : g.gram24Sar * _karat / 24 * activeCountry.usdPeg / 3.75;
     final fresh = g == null ? null : goldFreshness(g, now);
 
     return Scaffold(
@@ -56,7 +58,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
               children: [
                 ScreenHeader(
                   title: 'الأسواق والمال',
-                  subtitle: 'كل الأوقات بتوقيت الرياض',
+                  subtitle: 'كل الأوقات ${activeCountry.tzLabel}',
                   trailing: SquareButton(icon: Icons.refresh, label: 'تحديث', onTap: () => ref.invalidate(marketDataProvider)),
                 ),
                 const SizedBox(height: 12),
@@ -124,7 +126,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                   color: AppColors.amber.withAlpha(20),
                   borderColor: AppColors.amber.withAlpha(64),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('سعر الذهب · ريال للغرام', style: TextStyle(fontSize: 12, color: p.amberSoft)),
+                    Text('سعر الذهب · ${activeCountry.currencyName} للغرام', style: TextStyle(fontSize: 12, color: p.amberSoft)),
                     Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                       Text(gold == null ? (data.isLoading ? '...' : '—') : money(gold),
                           style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
@@ -173,7 +175,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                 const Text('استثمر بأمان', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 Text('خيارات منخفضة المخاطر، بالترتيب المقترح', style: TextStyle(fontSize: 12, color: p.muted)),
                 const SizedBox(height: 10),
-                for (var i = 0; i < _tips.length; i++)
+                for (final i in [for (var k = 0; k < _tips.length; k++) if (k != 1 || activeCountry.code == 'SA') k])
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: GlassCard(

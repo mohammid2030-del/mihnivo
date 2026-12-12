@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import '../core/country.dart';
+
 /// محتوى «حقوقي» يُحمّل من ملف JSON محلي لكل دولة، ليسهل تحديثه وإضافة دول لاحقًا.
 
 class RightsSource {
@@ -55,7 +57,7 @@ class RightsPack {
       for (final p in t.points) {
         if (!sources.containsKey(p.src)) throw FormatException('نقطة بلا مصدر في ${t.id}');
         final url = sources[p.src]!.url;
-        if (!url.startsWith('https://') || !Uri.parse(url).host.endsWith('.gov.sa')) {
+        if (!url.startsWith('https://') || !countryByCode(j['country'] as String?).isOfficialHost(Uri.parse(url).host)) {
           throw FormatException('مصدر غير حكومي: $url');
         }
       }
@@ -131,3 +133,50 @@ double overtimePay({required double hours, required double fullWage, required do
 /// نهاية فترة التجربة: البداية + المدة المتفق عليها (بحد أقصى 180) + أيام الإجازات المستثناة.
 DateTime probationEnd(DateTime start, int days, {int excludedDays = 0}) =>
     DateTime(start.year, start.month, start.day).add(Duration(days: math.min(days, 180) + excludedDays - 1));
+
+// ======================= الإمارات (المرسوم بقانون اتحادي 33 لسنة 2021) =======================
+
+/// مكافأة نهاية الخدمة للوافدين (المادة 51): لا شيء قبل سنة، ثم 21 يومًا من الأجر الأساسي عن كل سنة
+/// من الخمس الأولى و30 يومًا عن كل سنة بعدها، وأجزاء السنة بنسبتها، دون أيام الغياب بلا أجر،
+/// وبحد أقصى أجر سنتين (يُحسب هنا على الأساسي). أجر اليوم = الأساسي ÷ 30.
+EosResult endOfServiceUae({required double basic, required DateTime start, required DateTime end, int unpaidDays = 0}) {
+  final days = (end.difference(start).inDays - unpaidDays).clamp(0, 100000);
+  final years = days / 365;
+  if (years < 1) return EosResult(years, 0, 1);
+  final daily = basic / 30;
+  final first = math.min(years, 5.0), rest = math.max(0.0, years - 5);
+  final full = math.min(daily * 21 * first + daily * 30 * rest, basic * 24);
+  return EosResult(years, full, 1);
+}
+
+/// الإجازة السنوية: 30 يومًا بعد سنة، ويومان عن كل شهر بعد ستة أشهر وقبل إتمام السنة.
+int annualLeaveDaysUae(double serviceYears) {
+  if (serviceYears >= 1) return 30;
+  if (serviceYears >= 0.5) return (serviceYears * 12).floor() * 2;
+  return 0;
+}
+
+/// الإجازة المرضية (بعد التجربة) حتى 90 يومًا في السنة: 15 بأجر كامل، 30 بنصف الأجر، 45 دون أجر.
+/// تُعاد في SickPay: الحقل الثاني هنا «نصف الأجر».
+SickPay sickPayUae(int days, double monthlyWage) {
+  final d = math.max(0, days);
+  final full = math.min(d, 15);
+  final half = math.min(math.max(0, d - 15), 30);
+  final unpaid = math.min(math.max(0, d - 45), 45);
+  final beyond = math.max(0, d - 90);
+  final daily = monthlyWage / 30;
+  return SickPay(full, half, unpaid, beyond, full * daily + half * daily * 0.5);
+}
+
+/// العمل الإضافي (المادة 19): أجر الساعة الأساسي + 25%، وبين 10 مساءً و4 فجرًا + 50% (لغير المناوبات)،
+/// ويوم الراحة: الأساسي + 50% إن لم يُمنح يوم بديل.
+double overtimePayUae({required double basicWage, double dayHours = 0, double nightHours = 0, double restDayHours = 0, double dailyHours = 8}) {
+  final h = basicWage / 30 / dailyHours;
+  return h * (1.25 * dayHours + 1.5 * nightHours + 1.5 * restDayHours);
+}
+
+/// نهاية التجربة: لا تزيد على 6 أشهر ولا تُمدّد.
+DateTime probationEndUae(DateTime start, int months) {
+  final m = months.clamp(1, 6);
+  return DateTime(start.year, start.month + m, start.day).subtract(const Duration(days: 1));
+}

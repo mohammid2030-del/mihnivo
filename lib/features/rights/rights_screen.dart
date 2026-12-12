@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,12 +12,11 @@ import '../../domain/rights.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
 import '../../widgets/inputs.dart';
+import '../../core/country.dart';
 
-/// المحتوى المتاح حاليًا. إضافة دولة = ملف JSON جديد بنفس البنية.
-const rightsCountries = {'SA': 'assets/rights/sa.json'};
-
+/// محتوى كل دولة في ملف JSON بنفس البنية (assets/rights/<رمز الدولة>.json).
 final rightsProvider = FutureProvider.family<RightsPack, String>((ref, country) async {
-  return RightsPack.parse(await rootBundle.loadString(rightsCountries[country]!));
+  return RightsPack.parse(await rootBundle.loadString(countryByCode(country).rightsAsset));
 });
 
 IconData _icon(String name) => switch (name) {
@@ -48,7 +49,7 @@ class RightsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.pal;
-    final pack = ref.watch(rightsProvider('SA'));
+    final pack = ref.watch(rightsProvider(activeCountry.code));
     return Scaffold(
       body: SafeArea(
         child: pack.when(
@@ -65,7 +66,7 @@ class RightsScreen extends ConsumerWidget {
               Row(children: [
                 Pill(r.countryName, color: AppColors.green),
                 const SizedBox(width: 8),
-                Text('دول أخرى قريبًا', style: TextStyle(fontSize: 12, color: p.muted)),
+                Text('غيّر الدولة من الإعدادات', style: TextStyle(fontSize: 12, color: p.muted)),
               ]),
               const SizedBox(height: 12),
               GlassCard(
@@ -196,6 +197,8 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
   DateTime _end = dateOnly(DateTime.now());
   bool _resign = false, _byEmployer = true, _monthly = true;
   double _hours = 10, _sickDays = 40, _probDays = 90, _excluded = 0;
+  double _night = 0, _rest = 0, _unpaid = 0, _noticeDays = 30, _probMonths = 6;
+  int _probCase = 0;
 
   Future<DateTime?> _pick(DateTime init, {DateTime? first}) => showDatePicker(
         context: context,
@@ -263,7 +266,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             Segmented(labels: const ['انتهاء أو إنهاء', 'استقالة'], index: _resign ? 1 : 0, onChanged: (i) => setState(() => _resign = i == 1)),
             _result(
               'المكافأة التقديرية',
-              '${money(r.due)} ر.س',
+              '${money(r.due)} $cur',
               note: 'مدة الخدمة ${r.years.toStringAsFixed(2)} سنة · المكافأة الكاملة ${money(r.full)}'
                   '${_resign ? ' · نسبة الاستحقاق عند الاستقالة ${r.factor == 0 ? 'لا شيء (أقل من سنتين)' : r.factor == 1 ? 'كاملة' : r.factor < 0.5 ? 'الثلث' : 'الثلثان'}' : ''}',
             ),
@@ -274,7 +277,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
           return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             wageField,
             dates(),
-            _result('إجازتك السنوية', '$days يومًا', note: 'أجرها ${money(wage / 30 * days)} ر.س يُدفع مقدمًا · مدة الخدمة ${years.toStringAsFixed(1)} سنة'),
+            _result('إجازتك السنوية', '$days يومًا', note: 'أجرها ${money(wage / 30 * days)} $cur يُدفع مقدمًا · مدة الخدمة ${years.toStringAsFixed(1)} سنة'),
           ]);
         },
       'sick' => () {
@@ -293,7 +296,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             ),
             _result(
               'أجرك عن هذه الأيام',
-              '${money(s.pay)} ر.س',
+              '${money(s.pay)} $cur',
               note: '${s.fullDays} بأجر كامل · ${s.threeQuarterDays} بثلاثة أرباع · ${s.unpaidDays} دون أجر'
                   '${s.beyondDays > 0 ? ' · ${s.beyondDays} يومًا تتجاوز ما ينص عليه النظام' : ''}',
             ),
@@ -327,7 +330,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
               },
               child: Text('بداية الخدمة: ${dayMonth(start)} ${start.year}'),
             ),
-            _result('التعويض التقديري', '${money(comp)} ر.س',
+            _result('التعويض التقديري', '${money(comp)} $cur',
                 note: '15 يومًا عن كل سنة (${years.toStringAsFixed(1)} سنة) وبحد أدنى أجر شهرين، ما لم يحدد العقد تعويضًا آخر.'),
           ]);
         },
@@ -346,7 +349,7 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
             ),
             _result(
               'أجر العمل الإضافي',
-              '${money(overtimePay(hours: _hours, fullWage: wage, basicWage: basic, dailyHours: salary?.dailyHours ?? 8))} ر.س',
+              '${money(overtimePay(hours: _hours, fullWage: wage, basicWage: basic, dailyHours: salary?.dailyHours ?? 8))} $cur',
               note: 'أجر الساعة (الأجر ÷ 30 ÷ ${trimNum(salary?.dailyHours ?? 8)}) + 50% من أجر الساعة الأساسي.',
             ),
           ]),
@@ -381,6 +384,160 @@ class _RightsCalculatorState extends ConsumerState<RightsCalculator> {
               onChanged: (v) => setState(() => _excluded = v),
             ),
             _result('تنتهي التجربة تقريبًا في', '${fullDate(end)} ${end.year}'),
+          ]);
+        },
+      'ae_eos' => () {
+          final r = endOfServiceUae(basic: basic, start: start, end: _end, unpaidDays: _unpaid.round());
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            NumField(label: 'الأجر الأساسي الأخير', value: basic, onChanged: (v) => setState(() => _basic = v)),
+            dates(),
+            SliderRow(
+              label: 'أيام غياب دون أجر (تُستبعد)',
+              value: _unpaid,
+              min: 0,
+              max: 180,
+              divisions: 180,
+              display: '${_unpaid.round()} يوم',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _unpaid = v),
+            ),
+            _result(
+              'المكافأة التقديرية',
+              '${money(r.due)} $cur',
+              note: r.years < 1
+                  ? 'لا تُستحق المكافأة قبل إتمام سنة خدمة متصلة.'
+                  : 'مدة الخدمة ${r.years.toStringAsFixed(2)} سنة · 21 يومًا من الأساسي عن كل سنة من الخمس الأولى و30 بعدها، وبحد أقصى أجر سنتين.',
+            ),
+          ]);
+        },
+      'ae_annual' => () {
+          final days = annualLeaveDaysUae(years);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            NumField(label: 'الأجر الأساسي', value: basic, onChanged: (v) => setState(() => _basic = v)),
+            dates(),
+            _result('إجازتك السنوية', days == 0 ? 'لا تستحق بعد' : '$days يومًا',
+                note: days == 0
+                    ? 'تبدأ بعد إتمام 6 أشهر: يومان عن كل شهر حتى إتمام السنة.'
+                    : 'مدة الخدمة ${years.toStringAsFixed(1)} سنة · بدل الأيام غير المستخدمة عند انتهاء الخدمة يُحسب على الأساسي: ${money(basic / 30 * days)} $cur'),
+          ]);
+        },
+      'ae_sick' => () {
+          final s = sickPayUae(_sickDays.round(), wage);
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            wageField,
+            SliderRow(
+              label: 'أيام الإجازة المرضية خلال السنة (بعد التجربة)',
+              value: _sickDays,
+              min: 1,
+              max: 120,
+              divisions: 119,
+              display: '${_sickDays.round()} يوم',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _sickDays = v),
+            ),
+            _result(
+              'أجرك عن هذه الأيام',
+              '${money(s.pay)} $cur',
+              note: '${s.fullDays} بأجر كامل · ${s.threeQuarterDays} بنصف الأجر · ${s.unpaidDays} دون أجر'
+                  '${s.beyondDays > 0 ? ' · ${s.beyondDays} يومًا تتجاوز 90 يومًا' : ''}',
+            ),
+          ]);
+        },
+      'ae_notice' => () {
+          final last = _end.add(Duration(days: _noticeDays.round()));
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SliderRow(
+              label: 'مدة الإشعار في عقدك',
+              value: _noticeDays,
+              min: 30,
+              max: 90,
+              divisions: 60,
+              display: '${_noticeDays.round()} يوم',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _noticeDays = v),
+            ),
+            OutlinedButton(
+              onPressed: () async {
+                final d = await _pick(_end);
+                if (d != null) setState(() => _end = d);
+              },
+              child: Text('تاريخ الإشعار: ${dayMonth(_end)} ${_end.year}'),
+            ),
+            _result('آخر يوم عمل تقريبًا', '${fullDate(last)} ${last.year}',
+                note: 'الإشعار بين 30 و90 يومًا، ومن لا يلتزم به يدفع للطرف الآخر بدل مدة الإشعار على آخر أجر.'),
+            const SizedBox(height: 12),
+            wageField,
+            _result('بدل الإشعار إن لم يُلتزم به', '${money(wage / 30 * _noticeDays.round())} $cur'),
+          ]);
+        },
+      'ae_overtime' => () => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            NumField(label: 'الأجر الأساسي', value: basic, onChanged: (v) => setState(() => _basic = v)),
+            SliderRow(
+              label: 'ساعات إضافية عادية',
+              value: _hours,
+              min: 0,
+              max: 100,
+              divisions: 100,
+              display: '${_hours.round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _hours = v),
+            ),
+            SliderRow(
+              label: 'منها بين 10 مساءً و4 فجرًا (لغير المناوبات)',
+              value: math.min(_night, _hours),
+              min: 0,
+              max: 100,
+              divisions: 100,
+              display: '${math.min(_night, _hours).round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _night = v),
+            ),
+            SliderRow(
+              label: 'ساعات في يوم الراحة (دون يوم بديل)',
+              value: _rest,
+              min: 0,
+              max: 60,
+              divisions: 60,
+              display: '${_rest.round()} ساعة',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _rest = v),
+            ),
+            _result(
+              'أجر العمل الإضافي',
+              '${money(overtimePayUae(basicWage: basic, dayHours: _hours - math.min(_night, _hours), nightHours: math.min(_night, _hours), restDayHours: _rest, dailyHours: salary?.dailyHours ?? 8))} $cur',
+              note: 'أجر الساعة الأساسي (الأساسي ÷ 30 ÷ ${trimNum(salary?.dailyHours ?? 8)}) + 25%، والليلي ويوم الراحة + 50%.',
+            ),
+          ]),
+      'ae_probation' => () {
+          final end = probationEndUae(start, _probMonths.round());
+          const notes = [
+            'إنهاء صاحب العمل أثناء التجربة: إشعار كتابي قبل 14 يومًا.',
+            'الانتقال لصاحب عمل آخر في الدولة: إشعار كتابي قبل شهر على الأقل.',
+            'الاستقالة لمغادرة الدولة: إشعار كتابي قبل 14 يومًا.',
+          ];
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            OutlinedButton(
+              onPressed: () async {
+                final d = await _pick(start);
+                if (d != null) setState(() => _start = d);
+              },
+              child: Text('بداية العمل: ${dayMonth(start)} ${start.year}'),
+            ),
+            SliderRow(
+              label: 'مدة التجربة في عقدك',
+              value: _probMonths,
+              min: 1,
+              max: 6,
+              divisions: 5,
+              display: '${_probMonths.round()} ${_probMonths.round() <= 2 ? 'شهر' : 'أشهر'}',
+              color: AppColors.green,
+              onChanged: (v) => setState(() => _probMonths = v),
+            ),
+            _result('تنتهي التجربة في', '${fullDate(end)} ${end.year}', note: 'لا تزيد على 6 أشهر ولا تُمدّد.'),
+            const SizedBox(height: 10),
+            Segmented(labels: const ['إنهاء', 'انتقال', 'مغادرة'], index: _probCase, onChanged: (i) => setState(() => _probCase = i)),
+            const SizedBox(height: 8),
+            Text(notes[_probCase], style: TextStyle(fontSize: 13, color: context.pal.sub, height: 1.6)),
           ]);
         },
       _ => () => const SizedBox.shrink(),

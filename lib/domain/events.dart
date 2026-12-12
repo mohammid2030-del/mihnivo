@@ -28,6 +28,9 @@ enum EventSector {
   culture('الثقافة', 0xFFEC6A9C),
   health('الصحة', 0xFF14A06F),
   finance('المال والأعمال', 0xFFF2C14E),
+  food('الأغذية', 0xFF7CC576),
+  tourism('السياحة والترفيه', 0xFF4FC3D9),
+  defense('الدفاع والأمن', 0xFF8C9BB0),
   other('عام', 0xFF9AA6B8);
 
   final String label;
@@ -120,7 +123,8 @@ class EventsPack {
   final DateTime updatedAt;
   final List<SaEvent> events;
   final int rejected; // عدد الفعاليات المرفوضة لنقص بياناتها
-  const EventsPack(this.version, this.updatedAt, this.events, {this.rejected = 0});
+  final String country;
+  const EventsPack(this.version, this.updatedAt, this.events, {this.rejected = 0, this.country = 'SA'});
 
   /// يقرأ الملف ويرفض أي فعالية بلا مصدر https أو بتواريخ غير صالحة، ولا يقبل ملفًا بلا فعاليات صالحة.
   factory EventsPack.parse(String raw) {
@@ -141,7 +145,7 @@ class EventsPack {
     }
     if (out.isEmpty) throw const FormatException('لا توجد فعاليات صالحة');
     out.sort((a, b) => a.start.compareTo(b.start));
-    return EventsPack((j['version'] as num?)?.toInt() ?? 1, updated, out, rejected: bad);
+    return EventsPack((j['version'] as num?)?.toInt() ?? 1, updated, out, rejected: bad, country: j['country'] as String? ?? 'SA');
   }
 
   SaEvent? byId(String id) {

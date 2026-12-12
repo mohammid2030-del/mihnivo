@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../core/country.dart';
 import '../state/providers.dart';
 
 /// سوق مالي وأوقاته بتوقيته المحلي.
@@ -64,8 +65,8 @@ MarketStatus marketStatus(Market m, DateTime now) {
   final mins = local.hour * 60 + local.minute;
   final isOpen = m.days.contains(local.weekday) && mins >= m.open && mins < m.close;
 
-  // الأوقات بتوقيت الرياض (+3)
-  final shift = ((3 - tz) * 60).round();
+  // الأوقات بتوقيت دولة المستخدم
+  final shift = ((activeCountry.tz - tz) * 60).round();
   final hours = '${_hm(m.open + shift)}–${_hm(m.close + shift)}';
 
   DateTime toDevice(DateTime marketLocalDay, int minute) => DateTime.utc(

@@ -80,10 +80,14 @@ DayPrayers prayersFor(DateTime day, City city) {
     return angleTime(angle, t, beforeNoon: false);
   }
 
-  var fajr = 5.0, sunrise = 6.0, dhuhr = 12.0, asr = 13.0, maghrib = 18.0;
-  for (var i = 0; i < 2; i++) {
-    final f = fajr / 24, s = sunrise / 24, d = dhuhr / 24, a = asr / 24, m = maghrib / 24;
-    fajr = angleTime(18.5, f, beforeNoon: true);
+  // الإمارات: الفجر والعشاء بزاوية 18.2° والمغرب بعد الغروب بـ 3 دقائق (تقريب لتقويم الهيئة، قد يختلف دقائق).
+  // غيرها: أم القرى (الفجر 18.5° والعشاء بعد المغرب بـ 90 دقيقة).
+  final uae = city.country == 'AE';
+  var fajr = 5.0, sunrise = 6.0, dhuhr = 12.0, asr = 13.0, maghrib = 18.0, isha = 19.5;
+  for (var it = 0; it < 2; it++) {
+    final f = fajr / 24, s = sunrise / 24, d = dhuhr / 24, a = asr / 24, m = maghrib / 24, i = isha / 24;
+    fajr = angleTime(uae ? 18.2 : 18.5, f, beforeNoon: true);
+    if (uae) isha = angleTime(18.2, i, beforeNoon: false);
     sunrise = angleTime(0.833, s, beforeNoon: true);
     dhuhr = midDay(d);
     asr = asrTime(1, a);
@@ -94,13 +98,13 @@ DayPrayers prayersFor(DateTime day, City city) {
   final base = DateTime(day.year, day.month, day.day);
   DateTime at(double h) => base.add(Duration(minutes: ((h + shift) * 60).round()));
 
-  final mg = at(maghrib);
+  final mg = uae ? at(maghrib).add(const Duration(minutes: 3)) : at(maghrib);
   return DayPrayers(at(sunrise), [
     PrayerTime(Prayer.fajr, at(fajr)),
     PrayerTime(Prayer.dhuhr, at(dhuhr)),
     PrayerTime(Prayer.asr, at(asr)),
     PrayerTime(Prayer.maghrib, mg),
-    PrayerTime(Prayer.isha, mg.add(const Duration(minutes: 90))),
+    PrayerTime(Prayer.isha, uae ? at(isha) : mg.add(const Duration(minutes: 90))),
   ]);
 }
 
