@@ -8,6 +8,7 @@ import '../../domain/deposits.dart';
 import '../../domain/payroll.dart';
 import '../../state/providers.dart';
 import '../../widgets/common.dart';
+import '../../widgets/inputs.dart';
 import '../share/share_cards.dart';
 
 /// مواعيد الإيداعات: الراتب وحساب المواطن والضمان والمعاشات وما تضيفه بنفسك.
