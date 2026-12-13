@@ -164,10 +164,11 @@ class _GeoAttendanceScreenState extends ConsumerState<GeoAttendanceScreen> with 
                             options: MapOptions(initialCameraFit: CameraFit.coordinates(
                                 coordinates: [for (final x in place.polygon) _ll(x)], padding: const EdgeInsets.all(30))),
                             children: [
-                              osmLayer(),
+                              satelliteLayer(),
                               PolygonLayer(polygons: [
                                 Polygon(points: [for (final x in place.polygon) _ll(x)], color: AppColors.blue.withAlpha(70), borderColor: AppColors.blue, borderStrokeWidth: 2.5),
                               ]),
+                              const SimpleAttributionWidget(source: Text(satelliteAttribution, style: TextStyle(fontSize: 10))),
                             ],
                           ),
                         ),
@@ -286,8 +287,21 @@ class _GeoAttendanceScreenState extends ConsumerState<GeoAttendanceScreen> with 
 TileLayer osmLayer() => TileLayer(
       urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       userAgentPackageName: 'com.mihnivo.mihnivo',
-      maxZoom: 19,
+      maxNativeZoom: 19,
+      maxZoom: 21,
     );
+
+/// صور القمر الصناعي من Esri World Imagery (مجانية دون حساب للاستخدام غير التجاري، مع ذكر المصدر).
+TileLayer satelliteLayer() => TileLayer(
+      urlTemplate: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      userAgentPackageName: 'com.mihnivo.mihnivo',
+      maxNativeZoom: 19,
+      maxZoom: 21,
+    );
+
+const satelliteAttribution = 'Esri, Vantor, Earthstar Geographics';
+
+TileLayer mapLayer(bool satellite) => satellite ? satelliteLayer() : osmLayer();
 
 /// تحديد حدود موقع العمل: مربع حول نقطة، أو رسم حر بالنقر.
 class WorkplaceEditor extends StatefulWidget {
@@ -305,6 +319,9 @@ class _WorkplaceEditorState extends State<WorkplaceEditor> {
   late List<GeoPoint> _points = [...?widget.initial?.polygon];
   LatLng? _center;
   bool _locating = false;
+  bool _sat = true; // قمر صناعي افتراضيًا
+  LatLng? _me;
+  double _meAcc = 0;
 
   @override
   void initState() {
@@ -324,10 +341,16 @@ class _WorkplaceEditorState extends State<WorkplaceEditor> {
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) return;
-      final pos = await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.best));
+      final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, timeLimit: Duration(seconds: 25)));
       final c = LatLng(pos.latitude, pos.longitude);
-      _map.move(c, 17.5);
-      setState(() => _center = c);
+      _map.move(c, 18.5);
+      setState(() {
+        _center = c;
+        _me = c;
+        _meAcc = pos.accuracy;
+      });
+      if (mounted) toast(context, 'دقة موقعك الحالي ±${pos.accuracy.round()} م');
     } catch (_) {
       if (mounted) toast(context, 'تعذّر تحديد موقعك');
     } finally {
@@ -355,8 +378,8 @@ class _WorkplaceEditorState extends State<WorkplaceEditor> {
           mapController: _map,
           options: MapOptions(
             initialCenter: start == null ? const LatLng(24.7136, 46.6753) : _ll(start),
-            initialZoom: start == null ? 12 : 17.5,
-            maxZoom: 19,
+            initialZoom: start == null ? 12 : 18.5,
+            maxZoom: 21,
             onMapReady: () => setState(() => _center = _map.camera.center),
             onPositionChanged: (cam, _) {
               if (_mode == 0) setState(() => _center = cam.center);
@@ -366,7 +389,12 @@ class _WorkplaceEditorState extends State<WorkplaceEditor> {
             },
           ),
           children: [
-            osmLayer(),
+            mapLayer(_sat),
+            if (_me != null)
+              CircleLayer(circles: [
+                CircleMarker(point: _me!, radius: _meAcc, useRadiusInMeter: true, color: Colors.lightBlueAccent.withAlpha(50), borderColor: Colors.lightBlueAccent, borderStrokeWidth: 1),
+                CircleMarker(point: _me!, radius: 7, color: Colors.lightBlueAccent, borderColor: Colors.white, borderStrokeWidth: 2.5),
+              ]),
             if (valid)
               PolygonLayer(polygons: [
                 Polygon(points: [for (final x in shape) _ll(x)], color: AppColors.blue.withAlpha(60), borderColor: AppColors.blue, borderStrokeWidth: 3),
@@ -392,7 +420,7 @@ class _WorkplaceEditorState extends State<WorkplaceEditor> {
                     child: Container(decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: AppColors.blue, width: 3))),
                   ),
               ]),
-            const RichAttributionWidget(attributions: [TextSourceAttribution('OpenStreetMap contributors')]),
+            RichAttributionWidget(attributions: [TextSourceAttribution(_sat ? satelliteAttribution : 'OpenStreetMap contributors')]),
           ],
         ),
         if (_mode == 0) const IgnorePointer(child: Center(child: Icon(Icons.add, size: 30, color: AppColors.blue))),
@@ -402,6 +430,11 @@ class _WorkplaceEditorState extends State<WorkplaceEditor> {
             child: Row(children: [
               SquareButton(icon: Icons.arrow_forward, label: 'رجوع', onTap: () => Navigator.pop(context)),
               const Spacer(),
+              SquareButton(
+                  icon: _sat ? Icons.map_outlined : Icons.satellite_alt_outlined,
+                  label: _sat ? 'خريطة' : 'قمر صناعي',
+                  onTap: () => setState(() => _sat = !_sat)),
+              const SizedBox(width: 8),
               SquareButton(icon: _locating ? Icons.hourglass_top : Icons.my_location, label: 'موقعي الحالي', onTap: _locate),
             ]),
           ),
