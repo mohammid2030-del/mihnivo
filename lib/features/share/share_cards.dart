@@ -16,11 +16,13 @@ import '../../widgets/common.dart';
 import '../../services/video_export.dart';
 import '../../widgets/share_image.dart';
 import '../../core/country.dart';
+import '../../domain/deposits.dart';
 
 enum CardKind {
   shiftDone('انتهى دوامي', Icons.task_alt),
   leaveStart('بدأت إجازتي', Icons.beach_access),
   payday('باقي على الراتب', Icons.account_balance_wallet_outlined),
+  deposits('مواعيد الإيداعات', Icons.event_available_outlined),
   anniversary('الذكرى السنوية للعمل', Icons.cake_outlined),
   promotion('حصلت على ترقية', Icons.trending_up),
   monthly('إنجازاتي الشهرية', Icons.calendar_month),
@@ -135,6 +137,24 @@ CardContent buildCard(CardKind k, WidgetRef ref, DateTime now) {
         CardStat('الصافي المتوقع',
             '${money(pattern == null ? payslip(salary, Duration.zero).net : payslipFor(salary, pattern, records, DateTime(now.year, now.month), DateTime(now.year, now.month + 1)).net)} ${activeCountry.currency}',
             sensitive: true),
+      ]);
+    case CardKind.deposits:
+      final dp = ref.read(depositsProvider).valueOrNull ?? const DepositsPrefs();
+      final today = dateOnly(now);
+      final items = <(String, DateTime)>[
+        if (salary != null) ('الراتب', nextPayday(now, salary.payday)),
+        for (final p in dp.active(activeCountry.code)) (p.name, nextDeposit(p, now)),
+      ]..sort((a, b) => a.$2.compareTo(b.$2));
+      if (items.isEmpty) return const CardContent.empty('أدخل راتبك أو فعّل برامجك من «مواعيد الإيداعات».');
+      String left(DateTime d) {
+        final k = daysBetween(today, d);
+        return k == 0 ? 'اليوم' : (k == 1 ? 'غدًا' : 'بعد $k ${k <= 10 && k > 2 ? 'أيام' : 'يوم'}');
+      }
+      final first = items.first;
+      final d0 = daysBetween(today, first.$2);
+      return CardContent('أقرب إيداع ${fullDate(first.$2)}', d0 == 0 ? 'اليوم: ${first.$1}' : 'باقي على ${first.$1}', '$d0',
+          d0 <= 10 && d0 > 2 ? 'أيام' : 'يوم', [
+        for (final (name, d) in items) CardStat(name, '${left(d)} · ${dayMonth(d)}'),
       ]);
     case CardKind.anniversary:
       if (records.isEmpty) return const CardContent.empty('لا يوجد سجل حضور بعد.');

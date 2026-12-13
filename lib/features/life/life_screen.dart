@@ -8,6 +8,7 @@ import '../../data/extra_models.dart';
 import '../../data/models.dart';
 import '../../domain/assistant.dart';
 import '../../domain/life.dart';
+import '../../domain/deposits.dart';
 import '../../domain/occasions.dart';
 import '../../domain/schedule.dart';
 import '../../state/providers.dart';
@@ -44,8 +45,13 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
     final conflictIds = {for (final c in conf) c.event.id};
     final slots = pattern == null ? const <FreeSlot>[] : freeSlots(pattern, events, now).take(4).toList();
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
-    final occ = occasionsBetween(today, today.add(Duration(days: _days)),
-        kinds: {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k}, country: activeCountry.code);
+    final occKinds = {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k};
+    final occ = [
+      ...occasionsBetween(today, today.add(Duration(days: _days)), kinds: occKinds, country: activeCountry.code),
+      if (occKinds.contains(OccasionKind.deposit))
+        ...depositOccasions((ref.watch(depositsProvider).valueOrNull ?? const DepositsPrefs()).active(activeCountry.code), today,
+            today.add(Duration(days: _days))),
+    ]..sort((a, b) => a.start.compareTo(b.start));
     final tasks = events.where((e) => e.kind == EventKind.task && !e.done && !e.spanEnd.isBefore(today)).toList();
 
     return Scaffold(

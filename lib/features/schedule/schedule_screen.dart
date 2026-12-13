@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../domain/events.dart';
+import '../../domain/deposits.dart';
 import '../../domain/occasions.dart';
 import '../../services/events_service.dart';
 import '../events/events_screen.dart' show showEventDetails;
@@ -75,8 +76,13 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final onLeave = leaves?.isOnLeave(_selected) ?? false;
     final prefs = ref.watch(prefsProvider).valueOrNull ?? const Prefs();
     final kinds = {for (final k in OccasionKind.values) if (!prefs.hiddenOccasions.contains(k.name)) k};
-    final occ = occasionsBetween(_anchor.subtract(const Duration(days: 7)), DateTime(_anchor.year + (_view == 2 ? 1 : 0), _anchor.month + (_view == 2 ? 0 : 2)),
-        kinds: kinds, country: activeCountry.code);
+    final occFrom = _anchor.subtract(const Duration(days: 7));
+    final occTo = DateTime(_anchor.year + (_view == 2 ? 1 : 0), _anchor.month + (_view == 2 ? 0 : 2));
+    final deposits = ref.watch(depositsProvider).valueOrNull ?? const DepositsPrefs();
+    final occ = [
+      ...occasionsBetween(occFrom, occTo, kinds: kinds, country: activeCountry.code),
+      if (kinds.contains(OccasionKind.deposit)) ...depositOccasions(deposits.active(activeCountry.code), occFrom, occTo),
+    ]..sort((a, b) => a.start.compareTo(b.start));
     final selOcc = occasionsOn(occ, _selected);
     final evs = ref.watch(eventsProvider).valueOrNull?.pack.events ?? const <SaEvent>[];
     final selEv = eventsOn(evs, _selected);

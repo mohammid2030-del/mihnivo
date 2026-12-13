@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme.dart';
 import '../state/providers.dart';
 import '../widgets/common.dart';
+import 'deposits/deposits_screen.dart';
 import 'assistant/assistant_screen.dart';
 import 'assistant/balance_screen.dart';
 import 'attendance/attendance_log_screen.dart';
@@ -62,6 +63,8 @@ final features = <Feature>[
       ['موقع', 'تلقائي', 'جي بي اس', 'حضور تلقائي', 'خريطة', 'نطاق'], () => const GeoAttendanceScreen()),
   Feature('events', 'المؤتمرات والفعاليات', 'المعارض والمؤتمرات ومواعيدها الرسمية', Icons.event_available_outlined, AppColors.violet, Hub.work,
       ['مؤتمر', 'معرض', 'منتدى', 'فعالية', 'فعاليات', 'ملتقى', 'تأجيل', 'ليب', 'معرض الكتاب'], () => const EventsScreen()),
+  Feature('deposits', 'مواعيد الإيداعات', 'الراتب وحساب المواطن والضمان والمعاشات', Icons.event_available_outlined, AppColors.amber, Hub.money,
+      ['حساب المواطن', 'الضمان', 'معاش', 'تقاعد', 'إيداع', 'دعم', 'موعد الراتب'], () => const DepositsScreen()),
   Feature('salary', 'الراتب', 'الصافي والبدلات والعمل الإضافي', Icons.account_balance_wallet_outlined, AppColors.blue, Hub.money,
       ['راتب', 'بدلات', 'تأمينات', 'إضافي', 'مسير'], () => const SalaryScreen(standalone: true)),
   Feature('planner', 'مخطط الراتب', 'المصروف اليومي الآمن والالتزامات', Icons.pie_chart_outline, AppColors.violet, Hub.money,

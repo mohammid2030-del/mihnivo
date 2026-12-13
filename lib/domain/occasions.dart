@@ -9,7 +9,8 @@ enum OccasionKind {
   holiday('إجازة رسمية', 0xFF14A06F),
   islamic('مناسبة إسلامية', 0xFF8B7CF6),
   national('مناسبة وطنية', 0xFF2BB673),
-  international('يوم عالمي', 0xFF5AB0FF);
+  international('يوم عالمي', 0xFF5AB0FF),
+  deposit('موعد إيداع', 0xFFE3B341);
 
   final String label;
   final int color;

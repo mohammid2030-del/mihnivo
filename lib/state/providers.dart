@@ -9,6 +9,7 @@ import '../data/extra_models.dart';
 import '../data/models.dart';
 import '../domain/assistant.dart';
 import '../domain/attendance_guard.dart';
+import '../domain/deposits.dart';
 import '../domain/balance.dart';
 import '../domain/geo.dart';
 import '../domain/goals.dart';
@@ -91,6 +92,7 @@ class ProfileNotifier extends AsyncNotifier<Profile> {
     ref.invalidate(geoStateProvider);
     ref.invalidate(geoLogProvider);
     ref.invalidate(attendanceAuditProvider);
+    ref.invalidate(depositsProvider);
     state = const AsyncData(Profile(name: ''));
   }
 }
@@ -788,6 +790,20 @@ class AttendanceAuditNotifier extends JsonNotifier<AuditLog> {
   @override
   Map<String, dynamic> toJson(AuditLog v) => v.toJson();
 }
+
+class DepositsPrefsNotifier extends JsonNotifier<DepositsPrefs> {
+  @override
+  String get key => 'deposits';
+  @override
+  DepositsPrefs get empty => const DepositsPrefs();
+  @override
+  DepositsPrefs fromJson(Map<String, dynamic> j) => DepositsPrefs.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(DepositsPrefs v) => v.toJson();
+}
+
+/// مواعيد الإيداعات التي اخترتها.
+final depositsProvider = AsyncNotifierProvider<DepositsPrefsNotifier, DepositsPrefs>(DepositsPrefsNotifier.new);
 
 /// سجل التعديلات على الحضور والانصراف.
 final attendanceAuditProvider = AsyncNotifierProvider<AttendanceAuditNotifier, AuditLog>(AttendanceAuditNotifier.new);
