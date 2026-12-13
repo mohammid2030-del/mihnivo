@@ -10,14 +10,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Build
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.Worker
-import androidx.work.WorkerParameters
+import android.app.AlarmManager
+import android.os.SystemClock
 import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.Tasks
-import java.util.concurrent.TimeUnit
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -104,7 +99,7 @@ object GeoStore {
 
 object GeoFence {
     private const val ID = "mihnivo_work"
-    const val WORK = "mihnivo_geo_check"
+
 
     fun hasPermission(c: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -124,13 +119,11 @@ object GeoFence {
         client.removeGeofences(intent(c))
         val cfg = GeoStore.config(c)
         if (cfg == null || !cfg.optBoolean("enabled") || !hasPermission(c)) {
-            WorkManager.getInstance(c).cancelUniqueWork(WORK)
+            GeoCheck.cancel(c)
             return if (cfg == null || !cfg.optBoolean("enabled")) "off" else "no_permission"
         }
-        // فحص دوري كل 15 دقيقة: احتياط إن لم يُبلغ النظام عن الدخول أو الخروج
-        WorkManager.getInstance(c).enqueueUniquePeriodicWork(
-            WORK, ExistingPeriodicWorkPolicy.KEEP,
-            PeriodicWorkRequestBuilder<GeoCheckWorker>(15, TimeUnit.MINUTES).build())
+        // فحص دوري كل 15 دقيقة تقريبًا: احتياط إن لم يُبلغ النظام عن الدخول أو الخروج
+        GeoCheck.schedule(c)
         val dwell = cfg.optLong("dwellMs", 120000L).toInt()
         val fence = Geofence.Builder()
             .setRequestId(ID)
@@ -262,21 +255,29 @@ class GeofenceReceiver : BroadcastReceiver() {
     }
 }
 
-/** فحص الموقع كل 15 دقيقة في الخلفية: يلتقط الحالات التي لا يُبلغ عنها النظام (مثل التفعيل وأنت داخل الموقع). */
-class GeoCheckWorker(private val c: Context, p: WorkerParameters) : Worker(c, p) {
-    override fun doWork(): Result {
-        val cfg = GeoStore.config(c) ?: return Result.success()
-        if (!cfg.optBoolean("enabled") || !GeoFence.hasPermission(c)) return Result.success()
+/** فحص الموقع كل 15 دقيقة تقريبًا في الخلفية (منبّه النظام، بلا مكتبات إضافية). */
+object GeoCheck {
+    private fun pi(c: Context): PendingIntent = PendingIntent.getBroadcast(
+        c, 7400, Intent(c, GeoCheckReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    fun schedule(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java) ?: return
+        am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + AlarmManager.INTERVAL_FIFTEEN_MINUTES, AlarmManager.INTERVAL_FIFTEEN_MINUTES, pi(c))
+    }
+
+    fun cancel(c: Context) {
+        c.getSystemService(AlarmManager::class.java)?.cancel(pi(c))
+    }
+
+    fun evaluate(c: Context, loc: Location?) {
+        val cfg = GeoStore.config(c) ?: return
+        if (!cfg.optBoolean("enabled")) return
         val now = System.currentTimeMillis()
-        val client = LocationServices.getFusedLocationProviderClient(c)
-        val loc: Location? = try {
-            Tasks.await(client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null), 40, TimeUnit.SECONDS)
-                ?: Tasks.await(client.lastLocation, 10, TimeUnit.SECONDS)?.takeIf { now - it.time < 10 * 60_000 }
-        } catch (_: Throwable) { null }
         val e = GeoStore.prefs(c).edit().putLong("lastCheck", now)
-        if (loc == null) { e.putString("lastCheckResult", "no_location").apply(); return Result.success() }
+        if (loc == null) { e.putString("lastCheckResult", "no_location").apply(); return }
         val acc = loc.accuracy.toDouble()
-        if (acc > 300) { e.putString("lastCheckResult", "inaccurate").apply(); return Result.success() }
+        if (acc > 300) { e.putString("lastCheckResult", "inaccurate").apply(); return }
         val inside = GeoStore.inside(cfg, loc.latitude, loc.longitude, acc.coerceIn(40.0, 150.0))
         e.putString("lastCheckResult", if (inside) "inside" else "outside").apply()
         val open = cfg.optBoolean("open")
@@ -289,7 +290,36 @@ class GeoCheckWorker(private val c: Context, p: WorkerParameters) : Worker(c, p)
         } else if (open && cfg.optBoolean("openGeo") && cfg.optLong("pendingExit", 0L) == 0L) {
             GeoEngine.exit(c, cfg, now)
         }
-        return Result.success()
+    }
+}
+
+class GeoCheckReceiver : BroadcastReceiver() {
+    override fun onReceive(c: Context, intent: Intent) {
+        val cfg = GeoStore.config(c) ?: return
+        if (!cfg.optBoolean("enabled") || !GeoFence.hasPermission(c)) return
+        val pending = goAsync()
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        var done = false
+        fun finish(loc: Location?) {
+            if (done) return
+            done = true
+            try { GeoCheck.evaluate(c, loc) } catch (_: Throwable) {}
+            pending.finish()
+        }
+        main.postDelayed({ finish(null) }, 25_000)
+        try {
+            val client = LocationServices.getFusedLocationProviderClient(c)
+            client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener { loc ->
+                    if (loc != null) finish(loc)
+                    else client.lastLocation
+                        .addOnSuccessListener { l -> finish(l?.takeIf { System.currentTimeMillis() - it.time < 10 * 60_000 }) }
+                        .addOnFailureListener { finish(null) }
+                }
+                .addOnFailureListener { finish(null) }
+        } catch (_: Throwable) {
+            finish(null)
+        }
     }
 }
 

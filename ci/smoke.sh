@@ -15,7 +15,7 @@ adb shell pm grant $PKG android.permission.ACCESS_FINE_LOCATION || true
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 sleep 35
-if adb shell pidof $PKG; then echo "APP_RUNNING"; else echo "APP_NOT_RUNNING"; fi
+if adb shell pidof $PKG; then echo "APP_RUNNING" | tee smoke.out; else echo "APP_NOT_RUNNING" | tee smoke.out; fi
 adb exec-out screencap -p > screen.png || true
 adb logcat -d > logcat.txt
 echo "===== CRASH ====="
