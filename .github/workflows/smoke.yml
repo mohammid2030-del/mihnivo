@@ -1,0 +1,62 @@
+name: Smoke test APK on emulator
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag holding the APK (e.g. build-40)'
+        required: true
+      old_tag:
+        description: 'Optional older release to install first (upgrade test)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Download APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -p '*.apk' -O new.apk
+          if [ -n "${{ inputs.old_tag }}" ]; then gh release download "${{ inputs.old_tag }}" -R "${{ github.repository }}" -p '*.apk' -O old.apk; fi
+          ls -la
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb logcat -c
+            if [ -f old.apk ]; then adb install old.apk; PKG=$(adb shell pm list packages | grep -i mihnivo | head -1 | cut -d: -f2 | tr -d '\r'); adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1; sleep 25; fi
+            adb install -r new.apk
+            PKG=$(adb shell pm list packages | grep -i mihnivo | head -1 | cut -d: -f2 | tr -d '\r'); echo "PKG=$PKG"
+            adb shell pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION || true
+            adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS || true
+            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb shell pidof "$PKG" && echo "APP_RUNNING" || echo "APP_NOT_RUNNING"
+            adb exec-out screencap -p > screen.png || true
+            adb logcat -d > logcat.txt
+            echo "===== CRASH ====="
+            grep -n -A40 "FATAL EXCEPTION" logcat.txt | head -120 || true
+            echo "===== FLUTTER ====="
+            grep -n -E "flutter|E/AndroidRuntime" logcat.txt | head -60 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: |
+            logcat.txt
+            screen.png
