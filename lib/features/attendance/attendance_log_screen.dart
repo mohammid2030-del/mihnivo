@@ -101,7 +101,11 @@ class AttendanceLogScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
           children: [
-            const ScreenHeader(title: 'سجل الحضور', subtitle: 'اضغط أي سجل لتعديله'),
+            ScreenHeader(
+              title: 'سجل الحضور',
+              subtitle: 'اضغط أي سجل لتعديله',
+              trailing: SquareButton(icon: Icons.history, label: 'سجل التعديلات', onTap: () => showAuditLog(context)),
+            ),
             const SizedBox(height: 12),
             if (days.isEmpty)
               GlassCard(child: Text('لا توجد سجلات بعد. سجّل حضورك من الرئيسية أو أضف سجلًا يدويًا.', style: TextStyle(color: p.muted, height: 1.6))),
@@ -128,3 +132,54 @@ class AttendanceLogScreen extends ConsumerWidget {
     );
   }
 }
+
+
+/// سجل التعديلات: كل حضور وانصراف وتراجع وتعديل يدوي بوقته.
+Future<void> showAuditLog(BuildContext context) => showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        maxChildSize: 0.95,
+        builder: (ctx, sc) => Consumer(builder: (ctx, ref, _) {
+          final p = ctx.pal;
+          final items = ref.watch(attendanceAuditProvider).valueOrNull?.items ?? const [];
+          IconData icon(String a) => switch (a) {
+                'in' => Icons.login,
+                'out' => Icons.logout,
+                'early' => Icons.schedule,
+                'undo' => Icons.undo,
+                'resume' => Icons.restart_alt,
+                'edit' => Icons.edit_outlined,
+                'add' => Icons.add_circle_outline,
+                'delete' => Icons.delete_outline,
+                'geo' => Icons.location_on_outlined,
+                _ => Icons.circle_outlined,
+              };
+          return ListView(controller: sc, padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+            const Text('سجل التعديلات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('كل تسجيل وتراجع وتعديل يدوي على حضورك، مع وقت حدوثه. يُحفظ على جهازك فقط.',
+                style: TextStyle(fontSize: 13, color: p.muted, height: 1.5)),
+            const SizedBox(height: 12),
+            if (items.isEmpty) Text('لا توجد عمليات مسجلة بعد.', style: TextStyle(color: p.muted)),
+            for (final e in items)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(icon(e.action), size: 20, color: e.action == 'delete' || e.action == 'early' ? AppColors.amber : p.sub),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(e.text, style: const TextStyle(height: 1.5)),
+                      Text('${dayMonth(e.at)} · ${timeLabel(e.at)}', style: TextStyle(fontSize: 12, color: p.muted)),
+                    ]),
+                  ),
+                ]),
+              ),
+          ]);
+        }),
+      ),
+    );

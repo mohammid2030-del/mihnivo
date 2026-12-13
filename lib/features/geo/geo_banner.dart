@@ -30,7 +30,7 @@ class GeoBanner extends ConsumerWidget {
         case OpCheckIn():
           await att.checkInAt(op.at, extra: op.extra, source: 'geo');
         case OpCheckOut():
-          await att.checkOutAt(op.id, op.at);
+          await att.checkOutAt(op.id, op.at, via: 'geo');
         case OpBreak():
           await att.addBreakRange(op.id, op.from, op.to);
         case OpReopen():

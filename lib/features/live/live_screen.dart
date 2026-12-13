@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../data/models.dart';
 import '../../data/extra_models.dart';
 import '../../domain/assistant.dart' show leaveDayChecker;
+import '../../domain/attendance_guard.dart';
 import '../../domain/geo.dart';
 import '../../domain/live.dart';
 import '../../domain/payroll.dart';
@@ -25,11 +26,29 @@ Future<void> checkInOrOut(BuildContext context, WidgetRef ref) async {
   final pattern = ref.read(profileProvider).valueOrNull?.pattern;
   final salary = ref.read(salaryProvider).valueOrNull?.config;
   final n = ref.read(attendanceProvider.notifier);
-  if (n.openRecord == null && pattern != null) {
-    final now = DateTime.now();
+  final now = DateTime.now();
+  final records = ref.read(attendanceProvider).valueOrNull ?? const <AttendanceRecord>[];
+  List<ShiftWindow> windows() {
+    if (pattern == null) return const [];
     final early = Duration(minutes: ref.read(geoSettingsProvider).valueOrNull?.earlyMinutes ?? 120);
-    final ws = shiftWindows(pattern, now.subtract(const Duration(days: 1)), now.add(const Duration(days: 1)),
+    return shiftWindows(pattern, now.subtract(const Duration(days: 1)), now.add(const Duration(days: 1)),
         early: early, isOff: leaveDayChecker(ref.read(leavesProvider).valueOrNull ?? const LeavesState()));
+  }
+
+  final open = n.openRecord;
+  if (open == null && pattern != null) {
+    final ws = windows();
+    // رجعت بعد انصراف في نفس الدوام؟ نكمل نفس السجل والفترة بينهما استراحة
+    final prev = resumableRecord(records, ws, now);
+    if (prev != null) {
+      final choice = await _askResume(context, prev, now);
+      if (choice == null) return;
+      if (choice) {
+        await n.resume(prev, now);
+        if (context.mounted) toast(context, 'أكملنا دوامك، والفترة من ${timeLabel(prev.checkOut!)} حُسبت استراحة');
+        return;
+      }
+    }
     if (windowAt(ws, now) == null) {
       final ok = await askAssignedOvertime(context);
       if (ok == true) await n.checkInAt(now, extra: true);
@@ -37,13 +56,129 @@ Future<void> checkInOrOut(BuildContext context, WidgetRef ref) async {
       return;
     }
   }
-  final records = ref.read(attendanceProvider).valueOrNull ?? const <AttendanceRecord>[];
-  final closed = await n.toggle();
-  if (closed != null && pattern != null && context.mounted) {
-    final hide = ref.read(prefsProvider).valueOrNull?.hideHome ?? false;
-    await showShiftSummary(context, closed, pattern, salary, hideMoney: hide, records: records);
+
+  String? reason;
+  if (open != null && pattern != null) {
+    // انصراف قبل نهاية الدوام؟ نتأكد أولًا
+    final left = earlyLeaveBy(open, windows(), now);
+    if (left != null) {
+      if (!context.mounted) return;
+      final r = await _askEarlyLeave(context, left);
+      if (r == null) return;
+      if (r == _breakChoice) {
+        if (!open.onBreak) await n.startBreak();
+        if (context.mounted) toast(context, 'بدأت استراحة. اضغط «إنهاء الاستراحة» عند عودتك');
+        return;
+      }
+      reason = r;
+    }
+  }
+
+  final closed = await n.toggle(reason: reason);
+  if (closed != null && context.mounted) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      duration: undoWindow,
+      content: Text('سجّلنا انصرافك ${timeLabel(closed.checkOut ?? now)}'),
+      action: SnackBarAction(
+        label: 'تراجع',
+        onPressed: () async {
+          if (!canUndoCheckout(closed, DateTime.now())) return;
+          await n.undoCheckout(closed);
+          messenger.showSnackBar(const SnackBar(content: Text('تراجعنا عن الانصراف، وحضورك ما زال مفتوحًا')));
+        },
+      ),
+    ));
+    if (pattern != null) {
+      final hide = ref.read(prefsProvider).valueOrNull?.hideHome ?? false;
+      final undone = await showShiftSummary(context, closed, pattern, salary, hideMoney: hide, records: records, canUndo: true);
+      if (undone == true) {
+        messenger.hideCurrentSnackBar();
+        if (canUndoCheckout(closed, DateTime.now())) {
+          await n.undoCheckout(closed);
+          messenger.showSnackBar(const SnackBar(content: Text('تراجعنا عن الانصراف، وحضورك ما زال مفتوحًا')));
+        } else {
+          messenger.showSnackBar(const SnackBar(content: Text('انتهت مهلة التراجع (5 دقائق). عدّل الوقت من سجل الحضور')));
+        }
+      }
+    }
   }
 }
+
+const _breakChoice = '__break__';
+
+String _durLabel(Duration d) {
+  final h = d.inHours, m = d.inMinutes % 60;
+  if (h == 0) return '$m دقيقة';
+  final hs = h == 1 ? 'ساعة' : (h == 2 ? 'ساعتين' : '$h ساعات');
+  return m == 0 ? hs : '$hs و$m دقيقة';
+}
+
+/// يعيد سبب الانصراف المبكر، أو _breakChoice للاستراحة، أو null للإلغاء.
+Future<String?> _askEarlyLeave(BuildContext context, Duration left) {
+  String? reason;
+  const reasons = ['استئذان', 'مهمة عمل', 'ظرف طارئ', 'انتهى عملي'];
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) {
+        final p = ctx.pal;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Icon(Icons.schedule, size: 40, color: AppColors.amber),
+              const SizedBox(height: 8),
+              const Text('انصراف قبل نهاية دوامك', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text('باقي على نهاية دوامك ${_durLabel(left)}. متأكد تبي تسجّل الانصراف الآن؟',
+                  textAlign: TextAlign.center, style: TextStyle(color: p.sub, height: 1.5)),
+              const SizedBox(height: 14),
+              Text('السبب (اختياري)', style: TextStyle(fontSize: 13, color: p.muted)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final r in reasons)
+                  ChoiceChip(label: Text(r), selected: reason == r, onSelected: (v) => set(() => reason = v ? r : null)),
+              ]),
+              const SizedBox(height: 16),
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: AppColors.amber),
+                onPressed: () => Navigator.pop(ctx, reason ?? 'بدون سبب'),
+                child: const Text('نعم، انصراف مبكر'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: () => Navigator.pop(ctx, _breakChoice),
+                icon: const Icon(Icons.free_breakfast_outlined),
+                label: const Text('لا، أبدأ استراحة'),
+              ),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء — ضغطت بالغلط')),
+            ]),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// true = إكمال نفس الدوام، false = حضور جديد، null = إلغاء.
+Future<bool?> _askResume(BuildContext context, AttendanceRecord prev, DateTime now) => showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.restart_alt, size: 32),
+        title: const Text('تكمل نفس الدوام؟'),
+        content: Text('سجّلت انصرافك الساعة ${timeLabel(prev.checkOut!)}.\n'
+            'إذا كملت نفس الدوام، تُحسب الفترة من ${timeLabel(prev.checkOut!)} إلى ${timeLabel(now)} استراحة، ويبقى عندك سجل واحد لليوم.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('حضور جديد')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('نعم، أكمل الدوام')),
+        ],
+      ),
+    );
 
 Future<bool?> askAssignedOvertime(BuildContext context) => showDialog<bool>(
       context: context,
@@ -58,11 +193,12 @@ Future<bool?> askAssignedOvertime(BuildContext context) => showDialog<bool>(
       ),
     );
 
-Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPattern pattern, SalaryConfig? salary,
-    {bool hideMoney = false, List<AttendanceRecord> records = const []}) {
+/// يعيد true إذا ضغط المستخدم «تراجع عن الانصراف».
+Future<bool?> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPattern pattern, SalaryConfig? salary,
+    {bool hideMoney = false, List<AttendanceRecord> records = const [], bool canUndo = false}) {
   final end = r.checkOut ?? DateTime.now();
   final s = liveState(r, pattern, salary, end, records: records);
-  return showModalBottomSheet(
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
@@ -95,6 +231,12 @@ Future<void> showShiftSummary(BuildContext context, AttendanceRecord r, WorkPatt
               ],
               const SizedBox(height: 18),
               FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('تمام')),
+              if (canUndo)
+                TextButton.icon(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  icon: const Icon(Icons.undo),
+                  label: const Text('تراجع عن الانصراف — ضغطته بالغلط'),
+                ),
             ]),
           ),
         ]),

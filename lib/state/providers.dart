@@ -8,6 +8,7 @@ import '../data/database.dart';
 import '../data/extra_models.dart';
 import '../data/models.dart';
 import '../domain/assistant.dart';
+import '../domain/attendance_guard.dart';
 import '../domain/balance.dart';
 import '../domain/geo.dart';
 import '../domain/goals.dart';
@@ -89,6 +90,7 @@ class ProfileNotifier extends AsyncNotifier<Profile> {
     ref.invalidate(geoSettingsProvider);
     ref.invalidate(geoStateProvider);
     ref.invalidate(geoLogProvider);
+    ref.invalidate(attendanceAuditProvider);
     state = const AsyncData(Profile(name: ''));
   }
 }
@@ -113,6 +115,21 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
 
   bool _busy = false;
 
+  String _t(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'ص' : 'م'}';
+  }
+
+  String _d(DateTime t) => '${t.day}/${t.month}';
+
+  Future<void> _audit(String action, String text) async {
+    try {
+      final n = ref.read(attendanceAuditProvider.notifier);
+      final cur = await ref.read(attendanceAuditProvider.future);
+      await n.save(cur.add(AuditEntry(DateTime.now(), action, text)));
+    } catch (_) {}
+  }
+
   Future<void> _run(Future<void> Function(AppDatabase db) op) async {
     if (_busy) return; // يمنع الضغط المزدوج
     _busy = true;
@@ -127,15 +144,18 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
   }
 
   /// يسجل الحضور، أو الانصراف إذا كان هناك حضور مفتوح. يعيد السجل المُغلق عند الانصراف.
-  Future<AttendanceRecord?> toggle() async {
+  Future<AttendanceRecord?> toggle({String? reason}) async {
     final open = openRecord;
+    final now = DateTime.now();
     await _run((db) async {
       if (open == null) {
-        await db.checkIn(DateTime.now());
+        await db.checkIn(now);
       } else {
-        await db.checkOut(open.id, DateTime.now());
+        await db.checkOut(open.id, now);
       }
     });
+    await _audit(open == null ? 'in' : (reason != null ? 'early' : 'out'),
+        open == null ? 'حضور ${_t(now)}' : 'انصراف ${_t(now)}${reason != null ? ' (مبكر: $reason)' : ''}');
     if (open == null) return null;
     for (final r in state.valueOrNull ?? const <AttendanceRecord>[]) {
       if (r.id == open.id) return r;
@@ -143,9 +163,30 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
     return null;
   }
 
-  Future<void> checkOutAt(int id, DateTime at) => _run((db) => db.checkOut(id, at));
-  Future<void> checkInAt(DateTime at, {bool extra = false, String source = 'manual'}) =>
-      _run((db) => db.checkIn(at, extra: extra, source: source));
+  Future<void> checkOutAt(int id, DateTime at, {String? via}) async {
+    await _run((db) => db.checkOut(id, at));
+    await _audit(via == 'geo' ? 'geo' : 'out', 'انصراف ${_t(at)}${via == 'geo' ? ' (تلقائي بالموقع)' : ''}');
+  }
+
+  Future<void> checkInAt(DateTime at, {bool extra = false, String source = 'manual'}) async {
+    await _run((db) => db.checkIn(at, extra: extra, source: source));
+    await _audit(source == 'geo' ? 'geo' : 'in', '${extra ? 'بدء عمل إضافي' : 'حضور'} ${_t(at)}${source == 'geo' ? ' (تلقائي بالموقع)' : ''}');
+  }
+
+  /// تراجع عن انصراف خلال المهلة: يعود الحضور مفتوحًا كأن شيئًا لم يكن.
+  Future<void> undoCheckout(AttendanceRecord r) async {
+    if (r.checkOut == null) return;
+    await _run((db) async => db.reopen(r.id));
+    await _audit('undo', 'تراجع عن انصراف ${_t(r.checkOut!)} — عاد الحضور مفتوحًا');
+  }
+
+  /// إكمال نفس الدوام: يُعاد فتح السجل وتُحسب الفترة بين الانصراف والعودة استراحة.
+  Future<void> resume(AttendanceRecord r, DateTime now) async {
+    if (r.checkOut == null) return;
+    final out = r.checkOut!;
+    await _run((db) async => db.reopen(r.id, breakFrom: out, breakTo: now));
+    await _audit('resume', 'إكمال الدوام ${_t(now)} — الفترة ${_t(out)} إلى ${_t(now)} استراحة');
+  }
   Future<void> addBreakRange(int id, DateTime from, DateTime to) => _run((db) => db.addBreak(id, from, to));
   Future<void> reopen(int id, {DateTime? breakFrom, DateTime? breakTo}) => _run((db) => db.reopen(id, breakFrom: breakFrom, breakTo: breakTo));
   Future<void> setExtra(int id, bool v) => _run((db) => db.setExtra(id, v));
@@ -159,9 +200,34 @@ class AttendanceNotifier extends AsyncNotifier<List<AttendanceRecord>> {
     if (open != null) await _run((db) => db.endBreak(open.id, DateTime.now()));
   }
 
-  Future<void> edit(int id, DateTime checkIn, DateTime? checkOut) => _run((db) => db.updateRecord(id, checkIn, checkOut));
-  Future<void> addManual(DateTime checkIn, DateTime checkOut) => _run((db) => db.addManual(checkIn, checkOut));
-  Future<void> remove(int id) => _run((db) => db.deleteRecord(id));
+  Future<void> edit(int id, DateTime checkIn, DateTime? checkOut) async {
+    AttendanceRecord? old;
+    for (final r in state.valueOrNull ?? const <AttendanceRecord>[]) {
+      if (r.id == id) old = r;
+    }
+    await _run((db) => db.updateRecord(id, checkIn, checkOut));
+    String part(String label, DateTime? a, DateTime? b) =>
+        a == b ? '' : '$label من ${a == null ? 'مفتوح' : _t(a)} إلى ${b == null ? 'مفتوح' : _t(b)}. ';
+    final diff = old == null ? '' : part('الحضور', old.checkIn, checkIn) + part('الانصراف', old.checkOut, checkOut);
+    await _audit('edit', 'تعديل يدوي ليوم ${_d(checkIn)}: ${diff.isEmpty ? 'بدون تغيير في الأوقات' : diff.trim()}');
+  }
+
+  Future<void> addManual(DateTime checkIn, DateTime checkOut) async {
+    await _run((db) => db.addManual(checkIn, checkOut));
+    await _audit('add', 'إضافة يدوية ليوم ${_d(checkIn)}: ${_t(checkIn)} – ${_t(checkOut)}');
+  }
+
+  Future<void> remove(int id) async {
+    AttendanceRecord? old;
+    for (final r in state.valueOrNull ?? const <AttendanceRecord>[]) {
+      if (r.id == id) old = r;
+    }
+    await _run((db) => db.deleteRecord(id));
+    if (old != null) {
+      await _audit('delete',
+          'حذف سجل ${_d(old.checkIn)}: ${_t(old.checkIn)} – ${old.checkOut == null ? 'مفتوح' : _t(old.checkOut!)}');
+    }
+  }
 }
 
 final attendanceProvider =
@@ -711,6 +777,20 @@ class GeoLogNotifier extends JsonNotifier<GeoLog> {
 }
 
 final geoLogProvider = AsyncNotifierProvider<GeoLogNotifier, GeoLog>(GeoLogNotifier.new);
+
+class AttendanceAuditNotifier extends JsonNotifier<AuditLog> {
+  @override
+  String get key => 'att_audit';
+  @override
+  AuditLog get empty => const AuditLog();
+  @override
+  AuditLog fromJson(Map<String, dynamic> j) => AuditLog.fromJson(j);
+  @override
+  Map<String, dynamic> toJson(AuditLog v) => v.toJson();
+}
+
+/// سجل التعديلات على الحضور والانصراف.
+final attendanceAuditProvider = AsyncNotifierProvider<AttendanceAuditNotifier, AuditLog>(AttendanceAuditNotifier.new);
 
 
 // ---------------- الدولة ----------------
