@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -462,11 +464,22 @@ class _GeoDiagnostics extends ConsumerStatefulWidget {
 class _GeoDiagnosticsState extends ConsumerState<_GeoDiagnostics> {
   Map<String, dynamic> _st = const {};
   bool _busy = false;
+  Timer? _auto;
 
   @override
   void initState() {
     super.initState();
     _check();
+    // تحديث تلقائي كل 30 ثانية ما دامت الشاشة مفتوحة
+    _auto = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!_busy) _check();
+    });
+  }
+
+  @override
+  void dispose() {
+    _auto?.cancel();
+    super.dispose();
   }
 
   Future<void> _check() async {
@@ -490,6 +503,7 @@ class _GeoDiagnosticsState extends ConsumerState<_GeoDiagnostics> {
     final fence = _st['fence'] as String? ?? '';
     final lastCheck = (_st['lastCheck'] as num? ?? 0).toInt();
     final locationOn = _st['locationOn'] as bool? ?? true;
+    final tracking = _st['tracking'] as bool? ?? false;
 
     String where;
     Color c;
@@ -528,6 +542,14 @@ class _GeoDiagnosticsState extends ConsumerState<_GeoDiagnostics> {
             child: Text('رفض النظام مراقبة الموقع في الخلفية. تأكد أن «دقة الموقع من Google» مفعّلة. الفحص الدوري يعمل بدلًا منها.',
                 style: TextStyle(fontSize: 13, color: AppColors.amber)),
           ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              tracking
+                  ? 'المتابعة المستمرة تعمل الآن (قراءة كل دقيقة تقريبًا أثناء الدوام)'
+                  : 'المتابعة المستمرة تبدأ تلقائيًا مع وقت دوامك',
+              style: TextStyle(fontSize: 12, color: tracking ? p.greenSoft : p.muted)),
+        ),
         if (lastCheck > 0)
           Padding(
             padding: const EdgeInsets.only(top: 6),

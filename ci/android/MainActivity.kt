@@ -52,6 +52,7 @@ class MainActivity : FlutterFragmentActivity() {
                             .put("lastCheckResult", pr.getString("lastCheckResult", ""))
                             .put("lastFenceEvent", pr.getLong("lastFenceEvent", 0L))
                             .put("locationOn", on)
+                            .put("tracking", GeoTrack.shouldRun(this))
                             .toString())
                     }
                     "permissions" -> result.success(mapOf(

@@ -110,7 +110,7 @@ Future<String?> processGeo(Ref ref) async {
 
     // فحص مباشر للموقع الآن (كل 3 دقائق كحد أقصى أثناء استخدام التطبيق)
     final place0 = settings.place;
-    if (settings.enabled && place0 != null && place0.valid && (_lastProbe == null || now.difference(_lastProbe!).inSeconds >= 170)) {
+    if (settings.enabled && place0 != null && place0.valid && (_lastProbe == null || now.difference(_lastProbe!).inSeconds >= 55)) {
       _lastProbe = now;
       try {
         final pos = await _currentPosition();
@@ -220,7 +220,10 @@ final geoAgentProvider = Provider<void>((ref) {
 
   unawaited(run());
   final t = Timer.periodic(const Duration(minutes: 1), (_) => run());
-  final l = AppLifecycleListener(onResume: run);
+  final l = AppLifecycleListener(onResume: () {
+    _lastProbe = null; // عند فتح التطبيق: موقعك الآن مباشرة
+    run();
+  });
   ref.listen(geoSettingsProvider, (_, __) => run());
   ref.onDispose(() {
     t.cancel();

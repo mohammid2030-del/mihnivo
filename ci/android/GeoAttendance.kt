@@ -120,10 +120,12 @@ object GeoFence {
         val cfg = GeoStore.config(c)
         if (cfg == null || !cfg.optBoolean("enabled") || !hasPermission(c)) {
             GeoCheck.cancel(c)
+            GeoTrack.stop(c)
             return if (cfg == null || !cfg.optBoolean("enabled")) "off" else "no_permission"
         }
         // فحص دوري كل 15 دقيقة تقريبًا: احتياط إن لم يُبلغ النظام عن الدخول أو الخروج
         GeoCheck.schedule(c)
+        if (GeoTrack.shouldRun(c)) GeoTrack.start(c) else GeoTrack.stop(c)
         val dwell = cfg.optLong("dwellMs", 120000L).toInt()
         val fence = Geofence.Builder()
             .setRequestId(ID)
@@ -242,6 +244,7 @@ class GeofenceReceiver : BroadcastReceiver() {
         val loc: Location? = ev.triggeringLocation
         val now = System.currentTimeMillis()
         GeoStore.prefs(c).edit().putLong("lastFenceEvent", now).apply()
+        GeoTrack.start(c) // أحداث الحدود تسمح ببدء المتابعة من الخلفية
         when (ev.geofenceTransition) {
             Geofence.GEOFENCE_TRANSITION_DWELL -> {
                 if (loc != null && !GeoStore.inside(cfg, loc.latitude, loc.longitude, Math.max(40.0, loc.accuracy.toDouble()))) return
@@ -280,6 +283,11 @@ object GeoCheck {
         if (acc > 300) { e.putString("lastCheckResult", "inaccurate").apply(); return }
         val inside = GeoStore.inside(cfg, loc.latitude, loc.longitude, acc.coerceIn(40.0, 150.0))
         e.putString("lastCheckResult", if (inside) "inside" else "outside").apply()
+        val pr = GeoStore.prefs(c)
+        // الخروج يحتاج قراءتين متتاليتين خارج الحدود بفارق دقيقتين على الأقل (تجنّب تذبذب GPS داخل المبنى)
+        val firstOut = pr.getLong("firstOut", 0L)
+        if (inside) pr.edit().putLong("firstOut", 0L).apply()
+        else if (firstOut == 0L) pr.edit().putLong("firstOut", now).apply()
         val open = cfg.optBoolean("open")
         if (inside) {
             val askAt = cfg.optLong("askAt", 0L)
@@ -288,7 +296,10 @@ object GeoCheck {
                 !open && now >= cfg.optLong("skipUntil", 0L) && (askAt == 0L || now - askAt > 3 * 3600_000L) -> GeoEngine.enter(c, cfg, now)
             }
         } else if (open && cfg.optBoolean("openGeo") && cfg.optLong("pendingExit", 0L) == 0L) {
-            GeoEngine.exit(c, cfg, now)
+            if (firstOut > 0L && now - firstOut >= 2 * 60_000L) {
+                GeoEngine.exit(c, cfg, firstOut)
+                pr.edit().putLong("firstOut", 0L).apply()
+            }
         }
     }
 }
@@ -304,6 +315,7 @@ class GeoCheckReceiver : BroadcastReceiver() {
             if (done) return
             done = true
             try { GeoCheck.evaluate(c, loc) } catch (_: Throwable) {}
+            GeoTrack.start(c)
             pending.finish()
         }
         main.postDelayed({ finish(null) }, 25_000)
@@ -345,5 +357,95 @@ class GeoActionReceiver : BroadcastReceiver() {
 class GeoBootReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         try { GeoFence.apply(c) } catch (_: Throwable) {}
+    }
+}
+
+
+/**
+ * متابعة الموقع أثناء الدوام فقط (خدمة أمامية بإشعار ثابت): قراءة كل دقيقة تقريبًا،
+ * فيُسجَّل الحضور والانصراف في وقته حتى والتطبيق مغلق. تتوقف تلقائيًا خارج الدوام.
+ */
+class GeoTrackService : android.app.Service() {
+    private var cb: com.google.android.gms.location.LocationCallback? = null
+    private val startedAt = System.currentTimeMillis()
+
+    override fun onBind(intent: Intent?): android.os.IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val c = applicationContext
+        if (!GeoTrack.shouldRun(c)) { stopSelf(); return START_NOT_STICKY }
+        GeoTrack.ensureChannel(c)
+        val open = c.packageManager.getLaunchIntentForPackage(c.packageName)
+        val n = NotificationCompat.Builder(c, GeoTrack.CHANNEL)
+            .setSmallIcon(c.applicationInfo.icon)
+            .setContentTitle("الحضور الذكي يعمل")
+            .setContentText("نتابع موقعك أثناء الدوام فقط لتسجيل الحضور والانصراف")
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(open?.let { PendingIntent.getActivity(c, 7501, it, PendingIntent.FLAG_IMMUTABLE) })
+            .build()
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(GeoTrack.NOTIF_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            else startForeground(GeoTrack.NOTIF_ID, n)
+        } catch (_: Throwable) { stopSelf(); return START_NOT_STICKY }
+        if (cb == null) {
+            val req = com.google.android.gms.location.LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 60_000L)
+                .setMinUpdateIntervalMillis(30_000L)
+                .build()
+            val callback = object : com.google.android.gms.location.LocationCallback() {
+                override fun onLocationResult(r: com.google.android.gms.location.LocationResult) {
+                    try { GeoCheck.evaluate(c, r.lastLocation) } catch (_: Throwable) {}
+                    if (!GeoTrack.shouldRun(c) || System.currentTimeMillis() - startedAt > 16 * 3600_000L) stopSelf()
+                }
+            }
+            try {
+                LocationServices.getFusedLocationProviderClient(c).requestLocationUpdates(req, callback, android.os.Looper.getMainLooper())
+                cb = callback
+            } catch (_: SecurityException) { stopSelf() }
+        }
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        cb?.let { LocationServices.getFusedLocationProviderClient(applicationContext).removeLocationUpdates(it) }
+        cb = null
+        super.onDestroy()
+    }
+}
+
+object GeoTrack {
+    const val CHANNEL = "geo_track"
+    const val NOTIF_ID = 7500
+
+    fun ensureChannel(c: Context) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, "متابعة الحضور أثناء الدوام", NotificationManager.IMPORTANCE_LOW))
+            }
+        }
+    }
+
+    /** تعمل المتابعة من بداية نافذة الدوام إلى نهايتها، أو ما دام الحضور مفتوحًا بالموقع. */
+    fun shouldRun(c: Context): Boolean {
+        val cfg = GeoStore.config(c) ?: return false
+        if (!cfg.optBoolean("enabled") || !GeoFence.hasPermission(c)) return false
+        if (!cfg.optBoolean("track", true)) return false
+        val now = System.currentTimeMillis()
+        return GeoStore.windowEnd(cfg, now) > 0 || (cfg.optBoolean("open") && cfg.optBoolean("openGeo"))
+    }
+
+    fun start(c: Context) {
+        if (!shouldRun(c)) return
+        try {
+            val i = Intent(c, GeoTrackService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+        } catch (_: Throwable) {
+            // أندرويد قد يمنع البدء من الخلفية؛ الفحص الدوري ومراقبة الحدود يغطيان ذلك
+        }
+    }
+
+    fun stop(c: Context) {
+        try { c.stopService(Intent(c, GeoTrackService::class.java)) } catch (_: Throwable) {}
     }
 }

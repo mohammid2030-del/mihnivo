@@ -10,7 +10,9 @@ perms = ('<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/
          '    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>\n'
          '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n'
          '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n'
-         '    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>\n    ')
+         '    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>\n'
+         '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n'
+         '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>\n    ')
 x = x.replace('<application', perms + '<application', 1)
 x = x.replace('<application', '<application android:allowBackup="false" android:fullBackupContent="false"', 1)
 x = re.sub(r'android:label="[^"]*"', 'android:label="مهنيفو"', x, count=1)
@@ -27,6 +29,7 @@ receivers = '''
         <receiver android:exported="false" android:name=".GeofenceReceiver" />
         <receiver android:exported="false" android:name=".GeoActionReceiver" />
         <receiver android:exported="false" android:name=".GeoCheckReceiver" />
+        <service android:exported="false" android:name=".GeoTrackService" android:foregroundServiceType="location" />
         <receiver android:exported="false" android:name=".GeoBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
