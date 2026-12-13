@@ -186,7 +186,8 @@ class GeoState {
   final DateTime? pendingAsk; // وصل خارج وقت الدوام وننتظر: هل كُلّفت بعمل إضافي؟
   final int? lastOutId; // آخر انصراف سجّله الموقع (للتراجع أو العودة في نفس الدوام)
   final DateTime? lastOutAt;
-  const GeoState({this.pendingExit, this.breakConfirmed = false, this.pendingAsk, this.lastOutId, this.lastOutAt});
+  final DateTime? quietUntil; // لا حضور تلقائي حتى هذا الوقت (بعد «تراجع: زيارة فقط» أو «لا» للإضافي)
+  const GeoState({this.pendingExit, this.breakConfirmed = false, this.pendingAsk, this.lastOutId, this.lastOutAt, this.quietUntil});
 
   GeoState copyWith({
     DateTime? pendingExit,
@@ -197,6 +198,7 @@ class GeoState {
     int? lastOutId,
     DateTime? lastOutAt,
     bool clearOut = false,
+    DateTime? quietUntil,
   }) =>
       GeoState(
         pendingExit: clearExit ? null : (pendingExit ?? this.pendingExit),
@@ -204,6 +206,7 @@ class GeoState {
         pendingAsk: clearAsk ? null : (pendingAsk ?? this.pendingAsk),
         lastOutId: clearOut ? null : (lastOutId ?? this.lastOutId),
         lastOutAt: clearOut ? null : (lastOutAt ?? this.lastOutAt),
+        quietUntil: quietUntil ?? this.quietUntil,
       );
 
   Map<String, dynamic> toJson() => {
@@ -212,11 +215,12 @@ class GeoState {
         if (pendingAsk != null) 'pa': pendingAsk!.millisecondsSinceEpoch,
         if (lastOutId != null) 'oi': lastOutId,
         if (lastOutAt != null) 'oa': lastOutAt!.millisecondsSinceEpoch,
+        if (quietUntil != null) 'q': quietUntil!.millisecondsSinceEpoch,
       };
   factory GeoState.fromJson(Map<String, dynamic> j) {
     DateTime? t(String k) => j[k] == null ? null : DateTime.fromMillisecondsSinceEpoch((j[k] as num).toInt());
     return GeoState(
-        pendingExit: t('pe'), breakConfirmed: j['bc'] as bool? ?? false, pendingAsk: t('pa'), lastOutId: (j['oi'] as num?)?.toInt(), lastOutAt: t('oa'));
+        pendingExit: t('pe'), breakConfirmed: j['bc'] as bool? ?? false, pendingAsk: t('pa'), lastOutId: (j['oi'] as num?)?.toInt(), lastOutAt: t('oa'), quietUntil: t('q'));
   }
 
   static GeoState decode(String? s) => s == null ? const GeoState() : GeoState.fromJson(jsonDecode(s) as Map<String, dynamic>);
@@ -316,11 +320,12 @@ GeoDecision decideGeo({
           'بدأ احتساب العمل الإضافي من ${timeLabel(from)}');
 
     case GeoEventType.otNo:
-      return GeoDecision(const [], st.copyWith(clearAsk: true));
+      return GeoDecision(const [], st.copyWith(clearAsk: true, quietUntil: at.add(const Duration(hours: 3))));
 
     case GeoEventType.undoIn:
       if (open != null && st.pendingExit == null && (e.ref == null || open.checkIn.difference(e.ref!).inSeconds.abs() < 120)) {
-        return GeoDecision([OpDelete(open.id)], st, 'ألغينا تسجيل الحضور (زيارة فقط)');
+        final until = openWin?.end ?? at.add(const Duration(hours: 3));
+        return GeoDecision([OpDelete(open.id)], st.copyWith(quietUntil: until), 'ألغينا تسجيل الحضور (زيارة فقط)');
       }
       return GeoDecision(const [], st);
 
@@ -367,4 +372,49 @@ GeoDecision decideGeo({
       }
       return GeoDecision(const [], st);
   }
+}
+
+
+// ======================= الفحص المباشر للموقع =======================
+
+/// يحوّل موقعك الحالي (عند فتح التطبيق، ودوريًا في الخلفية) إلى حدث دخول أو خروج عند الحاجة.
+/// يكمّل مراقبة النظام التي لا تُبلغ أحيانًا إن كنت داخل الحدود أصلًا لحظة التفعيل.
+GeoEvent? probeEvent({
+  required Workplace place,
+  required GeoPoint pos,
+  required double accuracyM,
+  required DateTime now,
+  required GeoState st,
+  required AttendanceRecord? open,
+  required List<AttendanceRecord> records,
+  required List<ShiftWindow> windows,
+}) {
+  if (accuracyM > 300) return null; // قراءة غير موثوقة
+  final tol = math.max(40.0, math.min(accuracyM, 150.0));
+  if (place.contains(pos, toleranceM: tol)) {
+    if (open != null) return st.pendingExit != null ? GeoEvent(GeoEventType.enter, now) : null;
+    if (st.quietUntil != null && now.isBefore(st.quietUntil!)) return null;
+    if (st.pendingAsk != null) return null;
+    final w = windowAt(windows, now);
+    if (w != null && st.lastOutId == null) {
+      // سجّلت حضورًا في هذا الدوام وأغلقته بنفسك: لا نفتحه من جديد
+      final had = records.any((r) => !r.checkIn.isBefore(w.open) && r.checkIn.isBefore(w.end));
+      if (had) return null;
+    }
+    return GeoEvent(GeoEventType.enter, now);
+  }
+  if (open != null && open.source == 'geo' && st.pendingExit == null) return GeoEvent(GeoEventType.exit, now);
+  return null;
+}
+
+/// حتى متى يتجاهل الفحص الدوري في الخلفية الوصول (يُرسل لجزء أندرويد).
+DateTime? probeSkipUntil({required DateTime now, required GeoState st, required AttendanceRecord? open, required List<AttendanceRecord> records, required List<ShiftWindow> windows}) {
+  DateTime? until = st.quietUntil != null && st.quietUntil!.isAfter(now) ? st.quietUntil : null;
+  if (open == null && st.lastOutId == null) {
+    final w = windowAt(windows, now);
+    if (w != null && records.any((r) => !r.checkIn.isBefore(w.open) && r.checkIn.isBefore(w.end))) {
+      if (until == null || w.end.isAfter(until)) until = w.end;
+    }
+  }
+  return until;
 }

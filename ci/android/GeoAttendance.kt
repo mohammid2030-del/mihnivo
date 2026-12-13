@@ -10,6 +10,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.os.Build
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.Tasks
+import java.util.concurrent.TimeUnit
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -96,6 +104,7 @@ object GeoStore {
 
 object GeoFence {
     private const val ID = "mihnivo_work"
+    const val WORK = "mihnivo_geo_check"
 
     fun hasPermission(c: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(c, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -113,9 +122,15 @@ object GeoFence {
     fun apply(c: Context): String {
         val client = LocationServices.getGeofencingClient(c)
         client.removeGeofences(intent(c))
-        val cfg = GeoStore.config(c) ?: return "off"
-        if (!cfg.optBoolean("enabled")) return "off"
-        if (!hasPermission(c)) return "no_permission"
+        val cfg = GeoStore.config(c)
+        if (cfg == null || !cfg.optBoolean("enabled") || !hasPermission(c)) {
+            WorkManager.getInstance(c).cancelUniqueWork(WORK)
+            return if (cfg == null || !cfg.optBoolean("enabled")) "off" else "no_permission"
+        }
+        // فحص دوري كل 15 دقيقة: احتياط إن لم يُبلغ النظام عن الدخول أو الخروج
+        WorkManager.getInstance(c).enqueueUniquePeriodicWork(
+            WORK, ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<GeoCheckWorker>(15, TimeUnit.MINUTES).build())
         val dwell = cfg.optLong("dwellMs", 120000L).toInt()
         val fence = Geofence.Builder()
             .setRequestId(ID)
@@ -131,6 +146,8 @@ object GeoFence {
             .build()
         return try {
             client.addGeofences(req, intent(c))
+                .addOnSuccessListener { GeoStore.prefs(c).edit().putString("fence", "ok").apply() }
+                .addOnFailureListener { e -> GeoStore.prefs(c).edit().putString("fence", "error:" + (e.message ?: e.javaClass.simpleName)).apply() }
             "ok"
         } catch (e: SecurityException) {
             "no_permission"
@@ -177,55 +194,102 @@ object GeoNotify {
     }
 }
 
+/** منطق الوصول والمغادرة المشترك بين مراقبة النظام والفحص الدوري. */
+object GeoEngine {
+    fun enter(c: Context, cfg: JSONObject, at: Long) {
+        GeoStore.push(c, "enter", at)
+        val open = cfg.optBoolean("open")
+        val pendingExit = cfg.optLong("pendingExit", 0L)
+        when {
+            open && pendingExit > 0 -> {
+                cfg.put("pendingExit", 0L); GeoStore.saveConfig(c, cfg.toString())
+                GeoNotify.show(c, "عدت لموقع العمل", "سُجّلت فترة غيابك من ${GeoNotify.time(pendingExit)} استراحة.", emptyList())
+            }
+            open -> {}
+            GeoStore.windowEnd(cfg, at) > 0 -> {
+                cfg.put("open", true).put("openExtra", false).put("openGeo", true).put("openAt", at); GeoStore.saveConfig(c, cfg.toString())
+                GeoNotify.show(c, "سجّلنا حضورك ${GeoNotify.time(at)}", "وصلت إلى موقع العمل. إذا كانت زيارة فقط يمكنك التراجع.",
+                    listOf(Triple("تراجع (زيارة فقط)", "undoIn", at)))
+            }
+            else -> {
+                cfg.put("askAt", at); GeoStore.saveConfig(c, cfg.toString())
+                GeoNotify.show(c, "وصلت خارج وقت دوامك", "هل تم تكليفك بعمل إضافي اليوم؟ إذا نعم يبدأ احتسابه من ${GeoNotify.time(at)}.",
+                    listOf(Triple("نعم، ابدأ الإضافي", "otYes", at), Triple("لا، زيارة فقط", "otNo", at)))
+            }
+        }
+    }
+
+    fun exit(c: Context, cfg: JSONObject, at: Long) {
+        GeoStore.push(c, "exit", at)
+        if (!cfg.optBoolean("open")) return
+        val end = GeoStore.windowEnd(cfg, cfg.optLong("openAt", at))
+        val ending = cfg.optBoolean("openExtra") || end < 0 || at >= end - 30 * 60_000
+        if (ending) {
+            cfg.put("open", false); GeoStore.saveConfig(c, cfg.toString())
+            GeoNotify.show(c, "سجّلنا انصرافك ${GeoNotify.time(at)}", "غادرت موقع العمل.", listOf(Triple("تراجع (ما زلت أعمل)", "undoOut", at)))
+        } else {
+            cfg.put("pendingExit", at); GeoStore.saveConfig(c, cfg.toString())
+            val grace = cfg.optInt("grace", 45)
+            GeoNotify.show(c, "غادرت موقع العمل ${GeoNotify.time(at)}",
+                "إن لم تعد خلال $grace دقيقة يُسجَّل انصرافك ${GeoNotify.time(at)}. إن خرجت لاستراحة أو مشوار سيُحسب وقت الغياب استراحة عند عودتك.",
+                listOf(Triple("انصرفت", "left", at), Triple("استراحة وسأعود", "onBreak", at)))
+        }
+    }
+}
+
 class GeofenceReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
         val ev = GeofencingEvent.fromIntent(intent) ?: return
-        if (ev.hasError()) return
+        if (ev.hasError()) {
+            GeoStore.prefs(c).edit().putString("fence", "event_error:${ev.errorCode}").apply()
+            return
+        }
         val cfg = GeoStore.config(c) ?: return
         if (!cfg.optBoolean("enabled")) return
         val loc: Location? = ev.triggeringLocation
         val now = System.currentTimeMillis()
+        GeoStore.prefs(c).edit().putLong("lastFenceEvent", now).apply()
         when (ev.geofenceTransition) {
             Geofence.GEOFENCE_TRANSITION_DWELL -> {
                 if (loc != null && !GeoStore.inside(cfg, loc.latitude, loc.longitude, Math.max(40.0, loc.accuracy.toDouble()))) return
                 // البقاء يُبلَّغ بعد مهلة التأكد، فوقت الوصول الفعلي قبلها
-                val at = now - cfg.optLong("dwellMs", 120000L)
-                GeoStore.push(c, "enter", at)
-                val open = cfg.optBoolean("open")
-                val pendingExit = cfg.optLong("pendingExit", 0L)
-                when {
-                    open && pendingExit > 0 -> {
-                        cfg.put("pendingExit", 0L); GeoStore.saveConfig(c, cfg.toString())
-                        GeoNotify.show(c, "عدت لموقع العمل", "سُجّلت فترة غيابك من ${GeoNotify.time(pendingExit)} استراحة.", emptyList())
-                    }
-                    open -> {}
-                    GeoStore.windowEnd(cfg, at) > 0 -> {
-                        cfg.put("open", true).put("openExtra", false).put("openAt", at); GeoStore.saveConfig(c, cfg.toString())
-                        GeoNotify.show(c, "سجّلنا حضورك ${GeoNotify.time(at)}", "وصلت إلى موقع العمل. إذا كانت زيارة فقط يمكنك التراجع.",
-                            listOf(Triple("تراجع (زيارة فقط)", "undoIn", at)))
-                    }
-                    else -> GeoNotify.show(c, "وصلت خارج وقت دوامك", "هل تم تكليفك بعمل إضافي اليوم؟ إذا نعم يبدأ احتسابه من ${GeoNotify.time(at)}.",
-                        listOf(Triple("نعم، ابدأ الإضافي", "otYes", at), Triple("لا، زيارة فقط", "otNo", at)))
-                }
+                GeoEngine.enter(c, cfg, now - cfg.optLong("dwellMs", 120000L))
             }
             Geofence.GEOFENCE_TRANSITION_EXIT -> {
-                val at = loc?.time?.takeIf { it in (now - 600_000)..now } ?: now
-                GeoStore.push(c, "exit", at)
-                if (!cfg.optBoolean("open")) return
-                val end = GeoStore.windowEnd(cfg, cfg.optLong("openAt", at))
-                val ending = cfg.optBoolean("openExtra") || end < 0 || at >= end - 30 * 60_000
-                if (ending) {
-                    cfg.put("open", false); GeoStore.saveConfig(c, cfg.toString())
-                    GeoNotify.show(c, "سجّلنا انصرافك ${GeoNotify.time(at)}", "غادرت موقع العمل.", listOf(Triple("تراجع (ما زلت أعمل)", "undoOut", at)))
-                } else {
-                    cfg.put("pendingExit", at); GeoStore.saveConfig(c, cfg.toString())
-                    val grace = cfg.optInt("grace", 45)
-                    GeoNotify.show(c, "غادرت موقع العمل ${GeoNotify.time(at)}",
-                        "إن لم تعد خلال $grace دقيقة يُسجَّل انصرافك ${GeoNotify.time(at)}. إن خرجت لاستراحة أو مشوار سيُحسب وقت الغياب استراحة عند عودتك.",
-                        listOf(Triple("انصرفت", "left", at), Triple("استراحة وسأعود", "onBreak", at)))
-                }
+                GeoEngine.exit(c, cfg, loc?.time?.takeIf { it in (now - 600_000)..now } ?: now)
             }
         }
+    }
+}
+
+/** فحص الموقع كل 15 دقيقة في الخلفية: يلتقط الحالات التي لا يُبلغ عنها النظام (مثل التفعيل وأنت داخل الموقع). */
+class GeoCheckWorker(private val c: Context, p: WorkerParameters) : Worker(c, p) {
+    override fun doWork(): Result {
+        val cfg = GeoStore.config(c) ?: return Result.success()
+        if (!cfg.optBoolean("enabled") || !GeoFence.hasPermission(c)) return Result.success()
+        val now = System.currentTimeMillis()
+        val client = LocationServices.getFusedLocationProviderClient(c)
+        val loc: Location? = try {
+            Tasks.await(client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null), 40, TimeUnit.SECONDS)
+                ?: Tasks.await(client.lastLocation, 10, TimeUnit.SECONDS)?.takeIf { now - it.time < 10 * 60_000 }
+        } catch (_: Throwable) { null }
+        val e = GeoStore.prefs(c).edit().putLong("lastCheck", now)
+        if (loc == null) { e.putString("lastCheckResult", "no_location").apply(); return Result.success() }
+        val acc = loc.accuracy.toDouble()
+        if (acc > 300) { e.putString("lastCheckResult", "inaccurate").apply(); return Result.success() }
+        val inside = GeoStore.inside(cfg, loc.latitude, loc.longitude, acc.coerceIn(40.0, 150.0))
+        e.putString("lastCheckResult", if (inside) "inside" else "outside").apply()
+        val open = cfg.optBoolean("open")
+        if (inside) {
+            val askAt = cfg.optLong("askAt", 0L)
+            when {
+                open && cfg.optLong("pendingExit", 0L) > 0 -> GeoEngine.enter(c, cfg, now)
+                !open && now >= cfg.optLong("skipUntil", 0L) && (askAt == 0L || now - askAt > 3 * 3600_000L) -> GeoEngine.enter(c, cfg, now)
+            }
+        } else if (open && cfg.optBoolean("openGeo") && cfg.optLong("pendingExit", 0L) == 0L) {
+            GeoEngine.exit(c, cfg, now)
+        }
+        return Result.success()
     }
 }
 
@@ -237,8 +301,9 @@ class GeoActionReceiver : BroadcastReceiver() {
         NotificationManagerCompat.from(c).cancel(GeoNotify.NOTIF_ID)
         val cfg = GeoStore.config(c) ?: return
         when (type) {
-            "undoIn" -> cfg.put("open", false)
-            "otYes" -> cfg.put("open", true).put("openExtra", true).put("openAt", ref)
+            "undoIn" -> cfg.put("open", false).put("skipUntil", Math.max(GeoStore.windowEnd(cfg, ref), System.currentTimeMillis() + 3 * 3600_000L))
+            "otYes" -> cfg.put("open", true).put("openExtra", true).put("openGeo", true).put("openAt", ref).put("askAt", 0L)
+            "otNo" -> cfg.put("skipUntil", System.currentTimeMillis() + 3 * 3600_000L).put("askAt", 0L)
             "left" -> cfg.put("open", false).put("pendingExit", 0L)
             "undoOut" -> cfg.put("open", true)
         }

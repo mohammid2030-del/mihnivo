@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../data/extra_models.dart';
 import '../data/models.dart';
@@ -49,9 +50,41 @@ class GeoBridge {
   static Future<void> requestBackground() async {
     if (supported) await _ch.invokeMethod('requestBackground');
   }
+
+  /// حالة المراقبة لدى النظام (للتشخيص).
+  static Future<Map<String, dynamic>> status() async {
+    if (!supported) return const {};
+    try {
+      return Map<String, dynamic>.from(jsonDecode(await _ch.invokeMethod<String>('status') ?? '{}') as Map);
+    } catch (_) {
+      return const {};
+    }
+  }
 }
 
+/// آخر فحص مباشر للموقع (يظهر في شاشة الحضور الذكي).
+class GeoProbe {
+  final DateTime at;
+  final bool inside;
+  final double distanceM; // 0 داخل الحدود
+  final double accuracyM;
+  final String? error;
+  const GeoProbe(this.at, {this.inside = false, this.distanceM = 0, this.accuracyM = 0, this.error});
+}
+
+final geoProbeProvider = StateProvider<GeoProbe?>((ref) => null);
+
 bool _processing = false;
+DateTime? _lastProbe;
+(GeoPoint, double)? _probe;
+
+Future<Position?> _currentPosition() async {
+  final perm = await Geolocator.checkPermission();
+  if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) return null;
+  if (!await Geolocator.isLocationServiceEnabled()) throw StateError('off');
+  return Geolocator.getCurrentPosition(
+      locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)));
+}
 
 /// يعالج أحداث الموقع المتراكمة بالترتيب الزمني، ويطبّق القرارات على السجل، ثم يحدّث إعداد المراقبة.
 Future<String?> processGeo(Ref ref) async {
@@ -74,8 +107,49 @@ Future<String?> processGeo(Ref ref) async {
     final att = ref.read(attendanceProvider.notifier);
 
     final all = [...events, if (settings.enabled) GeoEvent(GeoEventType.tick, now)]..sort((a, b) => a.at.compareTo(b.at));
-    for (final e in all) {
+
+    // فحص مباشر للموقع الآن (كل 3 دقائق كحد أقصى أثناء استخدام التطبيق)
+    final place0 = settings.place;
+    if (settings.enabled && place0 != null && place0.valid && (_lastProbe == null || now.difference(_lastProbe!).inSeconds >= 170)) {
+      _lastProbe = now;
+      try {
+        final pos = await _currentPosition();
+        if (pos != null) {
+          final g = GeoPoint(pos.latitude, pos.longitude);
+          final inside = place0.contains(g, toleranceM: pos.accuracy.clamp(40, 150).toDouble());
+          ref.read(geoProbeProvider.notifier).state = GeoProbe(DateTime.now(),
+              inside: inside, distanceM: inside ? 0 : distanceToEdgeM(g, place0.polygon), accuracyM: pos.accuracy);
+          all.add(GeoEvent(GeoEventType.tick, now, ref: DateTime.fromMillisecondsSinceEpoch(0))); // علامة: يُقيَّم الفحص بعد الأحداث
+          _probe = (g, pos.accuracy);
+        }
+      } on StateError {
+        ref.read(geoProbeProvider.notifier).state = GeoProbe(DateTime.now(), error: 'خدمة الموقع مغلقة في الجهاز');
+      } catch (_) {
+        ref.read(geoProbeProvider.notifier).state = GeoProbe(DateTime.now(), error: 'تعذّر تحديد موقعك الآن');
+      }
+    }
+
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i];
       await ref.read(attendanceProvider.future);
+      if (e.type == GeoEventType.tick && e.ref?.millisecondsSinceEpoch == 0) {
+        // تقييم الفحص المباشر بعد معالجة كل ما سبقه
+        final pr = _probe;
+        _probe = null;
+        if (pr == null || place0 == null) continue;
+        final ws0 = shiftWindows(pattern, now.subtract(const Duration(days: 1)), now.add(const Duration(days: 1)), early: early, isOff: isOff);
+        final pe = probeEvent(
+            place: place0,
+            pos: pr.$1,
+            accuracyM: pr.$2,
+            now: now,
+            st: st,
+            open: att.openRecord,
+            records: ref.read(attendanceProvider).valueOrNull ?? const [],
+            windows: ws0);
+        if (pe == null) continue;
+        e = pe;
+      }
       final open = att.openRecord;
       final ws = shiftWindows(pattern, e.at.subtract(const Duration(days: 1)), e.at.add(const Duration(days: 1)), early: early, isOff: isOff);
       final d = decideGeo(e: e, st: st, open: open, windows: ws, grace: grace);
@@ -108,6 +182,7 @@ Future<String?> processGeo(Ref ref) async {
     final place = settings.place;
     if (place != null && place.valid) {
       final ws = shiftWindows(pattern, now.subtract(const Duration(days: 1)), now.add(const Duration(days: 14)), early: early, isOff: isOff);
+      final skip = probeSkipUntil(now: now, st: st, open: open, records: ref.read(attendanceProvider).valueOrNull ?? const [], windows: ws);
       await GeoBridge.configure({
         'enabled': settings.enabled,
         'lat': place.center.lat,
@@ -121,6 +196,9 @@ Future<String?> processGeo(Ref ref) async {
         'openExtra': open?.extra ?? false,
         'openAt': open?.checkIn.millisecondsSinceEpoch ?? 0,
         'pendingExit': st.pendingExit?.millisecondsSinceEpoch ?? 0,
+        'openGeo': open?.source == 'geo',
+        'skipUntil': skip?.millisecondsSinceEpoch ?? 0,
+        'askAt': st.pendingAsk?.millisecondsSinceEpoch ?? 0,
       });
     } else {
       await GeoBridge.configure({'enabled': false});
@@ -151,7 +229,10 @@ final geoAgentProvider = Provider<void>((ref) {
 });
 
 /// لتشغيل المعالجة من الواجهة (بعد الحفظ أو منح الإذن).
-final geoRunProvider = Provider<Future<String?> Function()>((ref) => () => processGeo(ref));
+final geoRunProvider = Provider<Future<String?> Function()>((ref) => () {
+      _lastProbe = null; // فحص فوري للموقع
+      return processGeo(ref);
+    });
 
 /// هل السجل المفتوح الآن خارج موقع العمل مؤقتًا؟
 DateTime? pendingExitOf(GeoState s, AttendanceRecord? open) => open == null ? null : s.pendingExit;

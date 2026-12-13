@@ -42,6 +42,18 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(GeoFence.apply(this))
                     }
                     "drain" -> result.success(GeoStore.drain(this))
+                    "status" -> {
+                        val pr = GeoStore.prefs(this)
+                        val lm = getSystemService(android.location.LocationManager::class.java)
+                        val on = if (Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled else true
+                        result.success(org.json.JSONObject()
+                            .put("fence", pr.getString("fence", ""))
+                            .put("lastCheck", pr.getLong("lastCheck", 0L))
+                            .put("lastCheckResult", pr.getString("lastCheckResult", ""))
+                            .put("lastFenceEvent", pr.getLong("lastFenceEvent", 0L))
+                            .put("locationOn", on)
+                            .toString())
+                    }
                     "permissions" -> result.success(mapOf(
                         "fine" to (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED),
                         "background" to (Build.VERSION.SDK_INT < 29 ||

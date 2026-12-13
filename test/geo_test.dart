@@ -160,4 +160,59 @@ void main() {
       expect(liveState(ex, p, cfg, t(19, 0, 45), records: [first, ex]).overtime, const Duration(seconds: 45));
     });
   });
+
+  group('الفحص المباشر للموقع', () {
+    final place = Workplace.square(const GeoPoint(24.7136, 46.6753), 100);
+    const inPos = GeoPoint(24.7136, 46.6753);
+    const outPos = GeoPoint(24.7236, 46.6753); // ~1.1 كم
+    final now = DateTime(2026, 12, 13, 8, 54);
+    final win = [ShiftWindow(DateTime(2026, 12, 13, 5), DateTime(2026, 12, 13, 7), DateTime(2026, 12, 13, 15))];
+    GeoEvent? probe(GeoPoint pos, {GeoState st = const GeoState(), AttendanceRecord? open, List<AttendanceRecord> recs = const [], double acc = 15}) =>
+        probeEvent(place: place, pos: pos, accuracyM: acc, now: now, st: st, open: open, records: recs, windows: win);
+
+    test('داخل الحدود وقت الدوام بلا حضور → دخول (حتى لو لم يُبلغ النظام)', () {
+      final e = probe(inPos);
+      expect(e?.type, GeoEventType.enter);
+      final d = decideGeo(e: e!, st: const GeoState(), open: null, windows: win, grace: const Duration(minutes: 45));
+      expect(d.ops.single, isA<OpCheckIn>());
+    });
+
+    test('لا يعيد الحضور بعد انصراف يدوي في نفس الدوام، ولا بعد «زيارة فقط»', () {
+      final done = AttendanceRecord(id: 1, checkIn: DateTime(2026, 12, 13, 7), checkOut: DateTime(2026, 12, 13, 8));
+      expect(probe(inPos, recs: [done]), isNull);
+      expect(probe(inPos, st: GeoState(quietUntil: DateTime(2026, 12, 13, 15))), isNull);
+      expect(probe(inPos, st: GeoState(pendingAsk: DateTime(2026, 12, 13, 8))), isNull);
+    });
+
+    test('قراءة غير دقيقة تُتجاهل', () {
+      expect(probe(inPos, acc: 500), isNull);
+    });
+
+    test('خارج الحدود مع حضور بالموقع → خروج، ومع حضور يدوي لا شيء', () {
+      final geoOpen = AttendanceRecord(id: 2, checkIn: DateTime(2026, 12, 13, 7), source: 'geo');
+      expect(probe(outPos, open: geoOpen)?.type, GeoEventType.exit);
+      final manual = AttendanceRecord(id: 3, checkIn: DateTime(2026, 12, 13, 7));
+      expect(probe(outPos, open: manual), isNull);
+      expect(probe(outPos), isNull);
+    });
+
+    test('العودة أثناء الخروج المؤقت → دخول', () {
+      final geoOpen = AttendanceRecord(id: 2, checkIn: DateTime(2026, 12, 13, 7), source: 'geo');
+      expect(probe(inPos, open: geoOpen, st: GeoState(pendingExit: DateTime(2026, 12, 13, 8, 30)))?.type, GeoEventType.enter);
+      expect(probe(inPos, open: geoOpen), isNull);
+    });
+
+    test('«تراجع: زيارة فقط» يوقف الحضور التلقائي حتى نهاية الدوام', () {
+      final open = AttendanceRecord(id: 4, checkIn: DateTime(2026, 12, 13, 8, 50), source: 'geo');
+      final d = decideGeo(e: GeoEvent(GeoEventType.undoIn, now), st: const GeoState(), open: open, windows: win, grace: const Duration(minutes: 45));
+      expect(d.state.quietUntil, DateTime(2026, 12, 13, 15));
+      expect(GeoState.fromJson(d.state.toJson()).quietUntil, DateTime(2026, 12, 13, 15));
+    });
+
+    test('مهلة الفحص في الخلفية بعد انصراف يدوي = نهاية الدوام', () {
+      final done = AttendanceRecord(id: 1, checkIn: DateTime(2026, 12, 13, 7), checkOut: DateTime(2026, 12, 13, 8));
+      expect(probeSkipUntil(now: now, st: const GeoState(), open: null, records: [done], windows: win), DateTime(2026, 12, 13, 15));
+      expect(probeSkipUntil(now: now, st: const GeoState(), open: null, records: const [], windows: win), isNull);
+    });
+  });
 }

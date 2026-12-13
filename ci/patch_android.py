@@ -53,13 +53,13 @@ if kts.exists():
     g = kts.read_text(encoding='utf-8')
     g = g.replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
     g = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', g, count=1)
-    g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n    implementation("com.google.android.gms:play-services-location:21.3.0")\n    implementation("androidx.core:core-ktx:1.13.1")\n}\n'
+    g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n    implementation("com.google.android.gms:play-services-location:21.3.0")\n    implementation("androidx.core:core-ktx:1.13.1")\n    implementation("androidx.work:work-runtime-ktx:2.9.1")\n}\n'
     kts.write_text(g, encoding='utf-8')
 else:
     g = groovy.read_text(encoding='utf-8')
     g = g.replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 23').replace('minSdk = flutter.minSdkVersion', 'minSdk = 23')
     g = re.sub(r'compileOptions\s*\{', 'compileOptions {\n        coreLibraryDesugaringEnabled true', g, count=1)
-    g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n    implementation 'com.google.android.gms:play-services-location:21.3.0'\n    implementation 'androidx.core:core-ktx:1.13.1'\n}\n"
+    g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n    implementation 'com.google.android.gms:play-services-location:21.3.0'\n    implementation 'androidx.core:core-ktx:1.13.1'\n    implementation 'androidx.work:work-runtime-ktx:2.9.1'\n}\n"
     groovy.write_text(g, encoding='utf-8')
 print(m.read_text(encoding='utf-8'))
 print((kts if kts.exists() else groovy).read_text(encoding='utf-8'))

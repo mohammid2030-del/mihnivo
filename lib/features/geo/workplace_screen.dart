@@ -139,6 +139,10 @@ class _GeoAttendanceScreenState extends ConsumerState<GeoAttendanceScreen> with 
                   ],
                 ]),
               ),
+              if (s.enabled && place != null) ...[
+                const SizedBox(height: 12),
+                const _GeoDiagnostics(),
+              ],
               const SizedBox(height: 12),
               // موقع العمل
               GlassCard(
@@ -441,6 +445,100 @@ class _WorkplaceEditorState extends State<WorkplaceEditor> {
               ]),
             ),
           ),
+        ),
+      ]),
+    );
+  }
+}
+
+
+/// تشخيص: أين أنت الآن بالنسبة لحدود العمل، وحالة المراقبة لدى النظام، مع زر «تحقق الآن».
+class _GeoDiagnostics extends ConsumerStatefulWidget {
+  const _GeoDiagnostics();
+  @override
+  ConsumerState<_GeoDiagnostics> createState() => _GeoDiagnosticsState();
+}
+
+class _GeoDiagnosticsState extends ConsumerState<_GeoDiagnostics> {
+  Map<String, dynamic> _st = const {};
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    setState(() => _busy = true);
+    final msg = await ref.read(geoRunProvider)();
+    final st = await GeoBridge.status();
+    if (!mounted) return;
+    setState(() {
+      _st = st;
+      _busy = false;
+    });
+    if (msg != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final probe = ref.watch(geoProbeProvider);
+    final open = ref.watch(attendanceProvider.notifier).openRecord;
+    ref.watch(attendanceProvider);
+    final fence = _st['fence'] as String? ?? '';
+    final lastCheck = (_st['lastCheck'] as num? ?? 0).toInt();
+    final locationOn = _st['locationOn'] as bool? ?? true;
+
+    String where;
+    Color c;
+    if (probe == null) {
+      where = _busy ? 'جارٍ تحديد موقعك…' : 'لم يُحدَّد موقعك بعد';
+      c = p.muted;
+    } else if (probe.error != null) {
+      where = probe.error!;
+      c = AppColors.amber;
+    } else if (probe.inside) {
+      where = 'أنت داخل حدود موقع العمل (دقة ±${probe.accuracyM.round()} م)';
+      c = p.greenSoft;
+    } else {
+      where = 'أنت خارج الحدود بـ ${probe.distanceM.round()} م (دقة ±${probe.accuracyM.round()} م)';
+      c = AppColors.amber;
+    }
+
+    return GlassCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.gps_fixed, color: c, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(where, style: TextStyle(fontWeight: FontWeight.w700, color: c))),
+        ]),
+        const SizedBox(height: 6),
+        Text(open == null ? 'لا يوجد حضور مفتوح الآن' : 'حضور مفتوح منذ ${timeLabel(open.checkIn)}${open.source == 'geo' ? ' (بالموقع)' : ''}',
+            style: TextStyle(fontSize: 13, color: p.sub)),
+        if (!locationOn)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('خدمة الموقع مغلقة في الجهاز — شغّلها من الإعدادات السريعة.', style: TextStyle(fontSize: 13, color: AppColors.amber)),
+          ),
+        if (fence.startsWith('error') || fence.startsWith('event_error'))
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('رفض النظام مراقبة الموقع في الخلفية. تأكد أن «دقة الموقع من Google» مفعّلة. الفحص الدوري يعمل بدلًا منها.',
+                style: TextStyle(fontSize: 13, color: AppColors.amber)),
+          ),
+        if (lastCheck > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text('آخر فحص في الخلفية: ${timeLabel(DateTime.fromMillisecondsSinceEpoch(lastCheck))}',
+                style: TextStyle(fontSize: 12, color: p.muted)),
+          ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _check,
+          icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh),
+          label: const Text('تحقق الآن'),
         ),
       ]),
     );
