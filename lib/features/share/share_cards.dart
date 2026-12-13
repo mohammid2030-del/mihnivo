@@ -143,7 +143,8 @@ CardContent buildCard(CardKind k, WidgetRef ref, DateTime now) {
       final today = dateOnly(now);
       final items = <(String, DateTime)>[
         if (salary != null) ('الراتب', nextPayday(now, salary.payday)),
-        for (final p in dp.active(activeCountry.code)) (p.name, nextDeposit(p, now)),
+        for (final p in dp.active(activeCountry.code))
+          if (nextDeposit(p, now, country: activeCountry.code) case final d?) (p.name, d),
       ]..sort((a, b) => a.$2.compareTo(b.$2));
       if (items.isEmpty) return const CardContent.empty('أدخل راتبك أو فعّل برامجك من «مواعيد الإيداعات».');
       String left(DateTime d) {

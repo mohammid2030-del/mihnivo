@@ -58,4 +58,37 @@ void main() {
       expect(p.active('SA'), isEmpty);
     });
   });
+
+  group('باقي الدول', () {
+    test('الإمارات: جدول معاشات 2026 المعلن، ولا تخمين لما بعده', () {
+      final ae = programsFor('AE').single;
+      expect(nextDeposit(ae, DateTime(2026, 12, 13)), DateTime(2026, 12, 25));
+      expect(nextDeposit(ae, DateTime(2026, 3, 1)), DateTime(2026, 3, 19)); // قُدّم قبل عيد الفطر
+      expect(nextDeposit(ae, DateTime(2026, 12, 26)), isNull); // جدول 2027 لم يُعلن
+    });
+
+    test('البحرين: علاوة الغلاء يوم 15 دون تعديل', () {
+      final bh = programsFor('BH').single;
+      expect(depositInMonth(bh, 2027, 1), DateTime(2027, 1, 15)); // جمعة: «ابتداءً من 15»
+    });
+
+    test('قطر: لا برامج بمواعيد تقديرية', () {
+      expect(programsFor('QA'), isEmpty);
+    });
+
+    test('إيداع مخصص في الإمارات يتبع عطلة السبت والأحد', () {
+      const before = DepositProgram('c', 'بدل', 2, WeekendShift.before, builtIn: false, country: 'AE');
+      const nearest = DepositProgram('c', 'بدل', 3, WeekendShift.nearest, builtIn: false, country: 'AE');
+      expect(depositInMonth(before, 2027, 1), DateTime(2027, 1, 1)); // 2 يناير 2027 سبت → الجمعة
+      expect(depositInMonth(nearest, 2027, 1), DateTime(2027, 1, 4)); // 3 يناير أحد → الاثنين
+      final back = DepositProgram.fromJson(nearest.toJson());
+      expect(back.country, 'AE');
+    });
+
+    test('البرامج المفعّلة تتبع دولة العمل', () {
+      const p = DepositsPrefs(enabled: {'citizen', 'bh_cola'});
+      expect(p.active('SA').map((e) => e.id), ['citizen']);
+      expect(p.active('BH').map((e) => e.id), ['bh_cola']);
+    });
+  });
 }

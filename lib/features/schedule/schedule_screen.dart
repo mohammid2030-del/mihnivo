@@ -81,7 +81,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final deposits = ref.watch(depositsProvider).valueOrNull ?? const DepositsPrefs();
     final occ = [
       ...occasionsBetween(occFrom, occTo, kinds: kinds, country: activeCountry.code),
-      if (kinds.contains(OccasionKind.deposit)) ...depositOccasions(deposits.active(activeCountry.code), occFrom, occTo),
+      if (kinds.contains(OccasionKind.deposit)) ...depositOccasions(deposits.active(activeCountry.code), occFrom, occTo, country: activeCountry.code),
     ]..sort((a, b) => a.start.compareTo(b.start));
     final selOcc = occasionsOn(occ, _selected);
     final evs = ref.watch(eventsProvider).valueOrNull?.pack.events ?? const <SaEvent>[];

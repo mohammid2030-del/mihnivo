@@ -29,6 +29,26 @@ class DepositsScreen extends ConsumerWidget {
       return k == 0 ? 'اليوم' : (k == 1 ? 'غدًا' : 'بعد $k ${k <= 10 && k > 2 ? 'أيام' : 'يوم'}');
     }
 
+    final cc = activeCountry.code;
+    final programs = programsFor(cc);
+    String next(DepositProgram prog) {
+      final d = nextDeposit(prog, now, country: cc);
+      return d == null ? 'لم تُعلن الجهة الموعد القادم بعد' : '${inDays(d)} · ${fullDate(d)}';
+    }
+
+    final note = switch (cc) {
+      'SA' => 'فعّل ما تستفيد منه فقط. المواعيد محسوبة من الجدول المعتاد لكل جهة: '
+          'حساب المواطن يوم 10 والضمان يوم 1 (الجمعة تُقدَّم للخميس والسبت تُؤخَّر للأحد)، '
+          'والمعاشات يوم 1 (تُقدَّم لآخر يوم عمل قبل العطلة). المعتمد دائمًا إعلان الجهة الرسمي.',
+      'AE' => 'معاشات الهيئة لا تُصرف في يوم ثابت؛ تعلن الهيئة جدولًا سنويًا. أضفنا جدول 2026 كما أعلنته، '
+          'وجدول 2027 يُضاف عند إعلانه. برامج الدعم الاجتماعي ليس لها موعد شهري معلن، فأضفها يدويًا إن أردت.',
+      'BH' => 'علاوة الغلاء تُصرف ابتداءً من يوم 15 من كل شهر حسب وزارة التنمية الاجتماعية. '
+          'لم نجد موعدًا رسميًا ثابتًا لمعاشات التأمين الاجتماعي، فأضفه يدويًا إن أردت.',
+      'QA' => 'لم نجد موعدًا شهريًا رسميًا معلنًا لمعاشات التقاعد أو المساعدات في قطر، فلم نضف موعدًا تقديريًا. '
+          'أضف إيداعاتك يدويًا بالأسفل.',
+      _ => 'أضف إيداعاتك يدويًا بالأسفل.',
+    };
+
     return Scaffold(
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 40), children: [
@@ -53,37 +73,36 @@ class DepositsScreen extends ConsumerWidget {
               ),
             ]),
           ],
-          if (activeCountry.code == 'SA') ...[
+          if (programs.isNotEmpty) ...[
             const SectionLabel('برامج الدعم والمعاشات'),
             CardList(children: [
-              for (final (i, prog) in saudiPrograms.indexed)
+              for (final (i, prog) in programs.indexed)
                 ListRow(
                   icon: Icons.event_available_outlined,
                   label: prog.name,
-                  value: prefs.enabled.contains(prog.id)
-                      ? '${inDays(nextDeposit(prog, now))} · ${fullDate(nextDeposit(prog, now))}'
-                      : 'يوم ${prog.day} من كل شهر ميلادي',
+                  value: !prefs.enabled.contains(prog.id)
+                      ? (prog.schedule != null ? 'حسب الجدول المعلن من الجهة' : 'يوم ${prog.day} من كل شهر ميلادي')
+                      : next(prog),
                   trailing: Switch(value: prefs.enabled.contains(prog.id), onChanged: (_) => n.save(prefs.toggle(prog.id))),
-                  last: i == saudiPrograms.length - 1,
+                  last: i == programs.length - 1,
                 ),
             ]),
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-              child: Text(
-                'فعّل ما تستفيد منه فقط. المواعيد محسوبة من الجدول المعتاد لكل جهة: '
-                'حساب المواطن يوم 10 والضمان يوم 1 (الجمعة تُقدَّم للخميس والسبت تُؤخَّر للأحد)، '
-                'والمعاشات يوم 1 (تُقدَّم لآخر يوم عمل قبل العطلة). المعتمد دائمًا إعلان الجهة الرسمي.',
-                style: TextStyle(fontSize: 12, color: p.muted, height: 1.6),
-              ),
+              child: Text(note, style: TextStyle(fontSize: 12, color: p.muted, height: 1.6)),
             ),
-          ],
+          ] else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
+              child: Text(note, style: TextStyle(fontSize: 12, color: p.muted, height: 1.6)),
+            ),
           const SectionLabel('إيداعات تضيفها بنفسك'),
           CardList(children: [
             for (final c in prefs.custom)
               ListRow(
                 icon: Icons.savings_outlined,
                 label: '${c.name} (يوم ${c.day})',
-                value: '${inDays(nextDeposit(c, now))} · ${dayMonth(nextDeposit(c, now))}',
+                value: next(c),
                 trailing: IconButton(
                   tooltip: 'حذف',
                   icon: const Icon(Icons.delete_outline),
@@ -135,8 +154,8 @@ Future<DepositProgram?> _addCustom(BuildContext context) {
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('إذا وافق جمعة أو سبت يُقدَّم للخميس'),
-            subtitle: const Text('إذا أطفأته: الجمعة تُقدَّم للخميس، والسبت يُؤخَّر للأحد'),
+            title: const Text('إذا وافق عطلة نهاية الأسبوع يُقدَّم لآخر يوم عمل قبلها'),
+            subtitle: const Text('إذا أطفأته: أول يوم عطلة يُقدَّم، وثانيها يُؤخَّر ليوم العمل بعده'),
             value: before,
             onChanged: (v) => set(() => before = v),
           ),
@@ -149,7 +168,7 @@ Future<DepositProgram?> _addCustom(BuildContext context) {
                   ctx,
                   DepositProgram('c${DateTime.now().millisecondsSinceEpoch}', t, day.round(),
                       before ? WeekendShift.before : WeekendShift.nearest,
-                      builtIn: false));
+                      builtIn: false, country: activeCountry.code));
             },
             child: const Text('إضافة'),
           ),

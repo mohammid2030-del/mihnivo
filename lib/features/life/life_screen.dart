@@ -50,7 +50,7 @@ class _LifeScreenState extends ConsumerState<LifeScreen> {
       ...occasionsBetween(today, today.add(Duration(days: _days)), kinds: occKinds, country: activeCountry.code),
       if (occKinds.contains(OccasionKind.deposit))
         ...depositOccasions((ref.watch(depositsProvider).valueOrNull ?? const DepositsPrefs()).active(activeCountry.code), today,
-            today.add(Duration(days: _days))),
+            today.add(Duration(days: _days)), country: activeCountry.code),
     ]..sort((a, b) => a.start.compareTo(b.start));
     final tasks = events.where((e) => e.kind == EventKind.task && !e.done && !e.spanEnd.isBefore(today)).toList();
 
